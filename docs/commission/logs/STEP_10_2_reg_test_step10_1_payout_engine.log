@@ -1,0 +1,50 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🗂️ backup and recover secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🛠️  run anywhere with `dotenvx run -- yourcommand`
+=== STEP 10.1 PAYOUT SCHEMA, LEDGER EXTENSION & ATOMIC ENGINE SUITE (DB: tmdemy_step101_test_c6c9048cc44b) ===
+prisma:error transaction failed to commit
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "teacher_payouts" violates check constraint "chk_teacher_payout_paid_evidence"
+DETAIL: Failing row contains (e4fb20f5-1d31-4f69-9c0d-fc62236fafc1, PO-TEST-NOREF, ebd808c0-75c4-4f19-bd3f-36ec000fb5af, VND, 100000, MBBank, 9999, TEACHER 1, null, paid, null, null, 2026-11-22 21:21:20.306+07, 871bacd6-1b09-413a-9f15-e07ee8495bcf, null, null, null, null, null, null, 2026-11-22 21:21:20.306+07, 2026-11-22 21:21:20.306+07).`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: Payout ledger entry requires payout_id and null earning_id`
+PASS [STEP10.1] 1. DB Schema, CHECK constraints, unique indexes & deferred payout<->ledger triggers enforced
+{"component":"commission","event":"payout_requested","payoutId":"ac6f4da5-ce5f-4ffc-a57f-26ad79ccbd87","teacherId":"ebd808c0-75c4-4f19-bd3f-36ec000fb5af","outcome":"REQUESTED","durationMs":21}
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: Immutable TeacherPayout snapshot columns cannot be modified`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: teacher_payouts records cannot be deleted`
+PASS [STEP10.1] 2. Concurrent double-withdrawal attack: 5 x 200,000 VND against 300,000 VND -> strictly 1 succeeds, 4 fail INSUFFICIENT_AVAILABLE_BALANCE
+{"component":"commission","event":"payout_canceled","payoutId":"ac6f4da5-ce5f-4ffc-a57f-26ad79ccbd87","teacherId":"ebd808c0-75c4-4f19-bd3f-36ec000fb5af","outcome":"CANCELED","durationMs":13}
+PASS [STEP10.1] 3. Lifecycle REQUESTED -> CANCELED returns reserved funds to availableBalance & blocks cross-teacher / duplicate cancel
+{"component":"commission","event":"payout_requested","payoutId":"9967c130-3f4c-41c3-a1de-6209c5c13965","teacherId":"ebd808c0-75c4-4f19-bd3f-36ec000fb5af","outcome":"REQUESTED","durationMs":8}
+{"component":"commission","event":"payout_approved","payoutId":"9967c130-3f4c-41c3-a1de-6209c5c13965","teacherId":"ebd808c0-75c4-4f19-bd3f-36ec000fb5af","outcome":"APPROVED","durationMs":6}
+{"component":"commission","event":"payout_rejected","payoutId":"9967c130-3f4c-41c3-a1de-6209c5c13965","teacherId":"ebd808c0-75c4-4f19-bd3f-36ec000fb5af","outcome":"REJECTED","durationMs":7}
+PASS [STEP10.1] 4. Lifecycle REQUESTED -> APPROVED -> REJECTED blocks cancel on APPROVED and restores availableBalance on reject
+{"component":"commission","event":"payout_requested","payoutId":"2fd8decb-e6bd-4c84-901b-d731fe14fe4e","teacherId":"ebd808c0-75c4-4f19-bd3f-36ec000fb5af","outcome":"REQUESTED","durationMs":7}
+{"component":"commission","event":"payout_requested","payoutId":"09590108-4b79-41a1-ae73-8a4832113536","teacherId":"ebd808c0-75c4-4f19-bd3f-36ec000fb5af","outcome":"REQUESTED","durationMs":7}
+{"component":"commission","event":"payout_paid","payoutId":"2fd8decb-e6bd-4c84-901b-d731fe14fe4e","teacherId":"ebd808c0-75c4-4f19-bd3f-36ec000fb5af","outcome":"PAID","durationMs":10}
+PASS [STEP10.1] 5. Lifecycle REQUESTED -> PAID moves reserved -> paidOut, enforces mandatory unique paymentReference (409 on duplicate)
+PASS [STEP10.1] 6. INACTIVE teacher payout request blocked (403) while existing earnings & wallet balances stay intact
+{"component":"commission","event":"reconciliation_completed","durationMs":31,"anomalyCount":0,"status":"CONSISTENT"}
+{"component":"commission","event":"earning_released","earningId":"fe878a87-e22c-437a-8c86-b9d54bc04fa9","teacherId":"ebd808c0-75c4-4f19-bd3f-36ec000fb5af","outcome":"RELEASED","durationMs":9,"releaseDelayMs":335}
+{"component":"commission","event":"reconciliation_completed","durationMs":11,"anomalyCount":0,"status":"CONSISTENT"}
+PASS [STEP10.1] 7. Platform liabilities & Reconciliation CONSISTENT across mixed PENDING, AVAILABLE, RESERVED, PAID_OUT balances
+
+====================================================================
+STEP 10.1 PAYOUT ENGINE TEST SUMMARY
+  TOTAL PASSED: 7
+  TOTAL FAILED: 0
+====================================================================

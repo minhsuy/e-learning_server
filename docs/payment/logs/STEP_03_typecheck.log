@@ -1,0 +1,29 @@
+src/controller/admin.controller.ts(29,51): error TS2322: Type 'string | string[]' is not assignable to type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/controller/admin.controller.ts(45,51): error TS2322: Type 'string | string[]' is not assignable to type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/controller/admin.controller.ts(76,53): error TS2322: Type 'string | string[]' is not assignable to type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/controller/admin.controller.ts(84,53): error TS2322: Type 'string | string[]' is not assignable to type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/controller/admin.controller.ts(98,64): error TS2322: Type 'string | string[]' is not assignable to type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/controller/category.controller.ts(29,48): error TS2322: Type 'string | string[]' is not assignable to type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/controller/chapter.controller.ts(16,5): error TS2322: Type 'string | string[]' is not assignable to type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/controller/chapter.controller.ts(29,47): error TS2322: Type 'string | string[]' is not assignable to type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/controller/chapter.controller.ts(39,47): error TS2322: Type 'string | string[]' is not assignable to type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/controller/chapter.controller.ts(49,53): error TS2322: Type 'string | string[]' is not assignable to type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/controller/comment.controller.ts(11,3): error TS2459: Module '"~/services/comment.service"' declares 'updateCommentContent' locally, but it is not exported.
+src/controller/course.controller.ts(9,55): error TS2322: Type 'string | string[]' is not assignable to type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/controller/teacher.controller.ts(22,55): error TS2322: Type 'string | string[]' is not assignable to type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/controller/teacher.controller.ts(39,56): error TS2322: Type 'string | string[]' is not assignable to type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/services/category.service.ts(219,26): error TS2339: Property '_destroy' does not exist on type '{ name?: string | undefined; slug?: string | undefined; description?: string | undefined; isDestroyed?: boolean | undefined; }'.
+src/services/category.service.ts(220,57): error TS2339: Property '_destroy' does not exist on type '{ name?: string | undefined; slug?: string | undefined; description?: string | undefined; isDestroyed?: boolean | undefined; }'.

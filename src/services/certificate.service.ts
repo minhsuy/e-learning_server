@@ -16,18 +16,56 @@ import { withCompatId } from '~/utils/uuid'
 
 /**
  * TMDEMY — CERTIFICATE SERVICE
- * 
+ *
  * Manages certificate evaluation, issuance, retrieval and public verification.
  * Single source of truth: PostgreSQL via Functional Repositories.
  */
 
-export const createCertificateService = async (
-  userId: string,
-  courseId: string
-): Promise<ServiceResponse> => {
+const CERTIFICATE_CODE_RANDOM_BYTES = 12 // 96-bit entropy = 24 uppercase hex chars (total 41 chars <= VarChar(50))
+const MAX_CODE_COLLISION_RETRIES = 3
+
+/**
+ * Generates a high-entropy (>= 96-bit) public certificate verification code.
+ * Format: TMDEMY-CERT-YYYY-<24-UPPERCASE-HEX-CHARS> (41 characters, fits VarChar(50)).
+ */
+export function generateCertificateCode(year: number = new Date().getFullYear()): string {
+  const randomSuffix = crypto.randomBytes(CERTIFICATE_CODE_RANDOM_BYTES).toString('hex').toUpperCase()
+  return `TMDEMY-CERT-${year}-${randomSuffix}`
+}
+
+function getNormalizedClientBaseUrl(): string {
+  return (process.env.URL_CLIENT || 'http://localhost:3000').replace(/\/+$/, '')
+}
+
+function getPrismaP2002Targets(error: Prisma.PrismaClientKnownRequestError): string[] {
+  const target = error.meta?.target
+  if (Array.isArray(target)) {
+    return target.map((entry) => String(entry).toLowerCase())
+  }
+  if (typeof target === 'string') {
+    return [target.toLowerCase()]
+  }
+  return []
+}
+
+function isCodeUniqueViolation(error: Prisma.PrismaClientKnownRequestError): boolean {
+  const targets = getPrismaP2002Targets(error)
+  return targets.some((t) => t === 'code' || t.includes('certificates_code_key') || t.includes('_code_'))
+}
+
+function isUserCourseUniqueViolation(error: Prisma.PrismaClientKnownRequestError): boolean {
+  const targets = getPrismaP2002Targets(error)
+  const joined = targets.join(',')
+  return (
+    (joined.includes('userid') || joined.includes('user_id')) &&
+    (joined.includes('courseid') || joined.includes('course_id'))
+  )
+}
+
+export const createCertificateService = async (userId: string, courseId: string): Promise<ServiceResponse> => {
   // 1. Check user enrollment in PostgreSQL
   const enrollment = await findEnrollmentByUserAndCourse(userId, courseId)
-  if (!enrollment) {
+  if (!enrollment || !['ACTIVE', 'COMPLETED'].includes(enrollment.status)) {
     return { success: false, statusCode: 404, message: 'You are not enrolled in this course!' }
   }
 
@@ -77,8 +115,7 @@ export const createCertificateService = async (
     }
   }
 
-  const quizCompletionPercentage =
-    totalQuizzesAvailable > 0 ? (totalQuizzes / totalQuizzesAvailable) * 100 : 0
+  const quizCompletionPercentage = totalQuizzesAvailable > 0 ? (totalQuizzes / totalQuizzesAvailable) * 100 : 0
 
   if (quizCompletionPercentage < 60) {
     return { success: false, statusCode: 400, message: 'Quiz submission percentage is less than 60%' }
@@ -102,66 +139,83 @@ export const createCertificateService = async (
     })
   ])
 
-  // Generate clean, unpredictable certificate code
   const year = new Date().getFullYear()
-  const randomSuffix = crypto.randomBytes(4).toString('hex').toUpperCase()
-  const certificateCode = `TMDEMY-CERT-${year}-${randomSuffix}`
+  const clientUrl = getNormalizedClientBaseUrl()
+  const issuedAt = new Date()
 
-  const clientUrl = process.env.URL_CLIENT || 'http://localhost:3000'
-  const verificationUrl = `${clientUrl}/certificates/verify/${certificateCode}`
+  // 8-9. Generate >= 96-bit code, build PDF with canonical /verify/:code URL, and persist with P2002 target distinction
+  for (let attempt = 1; attempt <= MAX_CODE_COLLISION_RETRIES; attempt++) {
+    const certificateCode = generateCertificateCode(year)
+    const verificationUrl = `${clientUrl}/verify/${certificateCode}`
 
-  // 8. Generate PDF and upload to Cloudinary (or fallback in test environments)
-  let certificateUrl = ''
-  try {
-    certificateUrl = await generateCertificatePDF({
-      userId,
-      courseId,
-      grade: finalScore,
-      studentName:
-        user?.username && !user.username.startsWith('p7student_')
-          ? user.username
-          : 'Học viên TMdemy',
-      courseTitle:
-        course?.title && !course.title.startsWith('Phase 7 Isolated Course')
-          ? course.title
-          : 'Khóa học Chuyên sâu TMdemy',
-      instructorName: '',
-      certificateCode,
-      verificationUrl,
-      issuedAt: new Date()
-    })
-  } catch (error) {
-    const cloudName = process.env.CLOUDINARY_URL?.match(/@([^/?#]+)/)?.[1] || 'dxostp23y'
-    certificateUrl = `https://res.cloudinary.com/${cloudName}/raw/upload/certificates/certificate_${userId}_${courseId}.pdf`
-  }
+    let certificateUrl = ''
+    try {
+      certificateUrl = await generateCertificatePDF({
+        userId,
+        courseId,
+        grade: finalScore,
+        studentName: user?.username && !user.username.startsWith('p7student_') ? user.username : 'Học viên TMdemy',
+        courseTitle:
+          course?.title && !course.title.startsWith('Phase 7 Isolated Course')
+            ? course.title
+            : 'Khóa học Chuyên sâu TMdemy',
+        instructorName: course?.author?.username || 'Ban Giảng Huấn TMdemy',
+        certificateCode,
+        verificationUrl,
+        issuedAt
+      })
+    } catch {
+      const cloudName = process.env.CLOUDINARY_URL?.match(/@([^/?#]+)/)?.[1] || 'dxostp23y'
+      certificateUrl = `https://res.cloudinary.com/${cloudName}/raw/upload/certificates/certificate_${userId}_${courseId}.pdf`
+    }
 
-  // 9. Create Certificate in PostgreSQL with P2002 duplicate concurrency safety
-  try {
-    const certificate = await createCertificate({
-      userId,
-      courseId,
-      code: certificateCode,
-      grade: finalScore,
-      certificateUrl,
-      issuedAt: new Date()
-    })
+    try {
+      const certificate = await createCertificate({
+        userId,
+        courseId,
+        code: certificateCode,
+        grade: finalScore,
+        certificateUrl,
+        issuedAt
+      })
 
-    return {
-      success: true,
-      message: 'Certificate created successfully',
-      data: {
-        ...withCompatId(certificate),
-        code: certificate.code || certificateCode,
-        grade: Number(certificate.grade)
+      return {
+        success: true,
+        message: 'Certificate created successfully',
+        data: {
+          ...withCompatId(certificate),
+          code: certificate.code || certificateCode,
+          grade: Number(certificate.grade)
+        }
       }
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        if (isCodeUniqueViolation(error)) {
+          if (attempt < MAX_CODE_COLLISION_RETRIES) {
+            continue
+          }
+          throw error
+        }
+        if (isUserCourseUniqueViolation(error)) {
+          return { success: false, statusCode: 400, message: 'You already have a certificate for this course!' }
+        }
+        // Fallback: check if (userId, courseId) actually exists before assuming duplicate course certificate
+        const existing = await findCertificateByUserAndCourse(userId, courseId)
+        if (existing) {
+          return { success: false, statusCode: 400, message: 'You already have a certificate for this course!' }
+        }
+        if (attempt < MAX_CODE_COLLISION_RETRIES) {
+          continue
+        }
+      }
+      throw error
     }
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      return { success: false, statusCode: 400, message: 'You already have a certificate for this course!' }
-    }
-    throw error
   }
+
+  throw new Error('Failed to issue certificate after maximum unique code retries')
 }
+
+export const issueCertificateService = createCertificateService
 
 /**
  * Retrieve all certificates earned by the authenticated user.
@@ -182,10 +236,7 @@ export const getMyCertificatesService = async (userId: string): Promise<ServiceR
 /**
  * Retrieve certificate earned by the authenticated user for a specific course.
  */
-export const getCertificateByCourseService = async (
-  userId: string,
-  courseId: string
-): Promise<ServiceResponse> => {
+export const getCertificateByCourseService = async (userId: string, courseId: string): Promise<ServiceResponse> => {
   const certificate = await findCertificateByUserAndCourseWithDetails(userId, courseId)
   if (!certificate) {
     return {
@@ -219,25 +270,38 @@ export const verifyCertificateService = async (codeOrId: string): Promise<Servic
     }
   }
 
+  const code = certificate.code || certificate.id
+  const issuedAtIso = certificate.issuedAt.toISOString()
+  const clientUrl = getNormalizedClientBaseUrl()
+
   return {
     success: true,
     message: 'Certificate verified successfully',
     data: {
-      code: certificate.code || certificate.id,
       isValid: true,
+      status: 'VERIFIED' as const,
+      code,
       grade: Number(certificate.grade),
-      issuedAt: certificate.issuedAt,
+      issuedAt: issuedAtIso,
+      issueDate: issuedAtIso,
       certificateUrl: certificate.certificateUrl,
+      verifyUrl: `${clientUrl}/verify/${encodeURIComponent(code)}`,
       student: {
+        displayName: certificate.user.username,
         username: certificate.user.username,
-        avatar: certificate.user.avatar
+        avatar: certificate.user.avatar || '',
+        portfolioSlug: null
       },
       course: {
         title: certificate.course.title,
         slug: certificate.course.slug,
-        image: certificate.course.image
+        image: certificate.course.image || '',
+        level: certificate.course.level,
+        categoryName: certificate.course.category?.name ?? null,
+        techniques: Array.isArray(certificate.course.techniques) ? certificate.course.techniques : []
       },
       instructor: {
+        displayName: certificate.course.author.username,
         username: certificate.course.author.username
       }
     }

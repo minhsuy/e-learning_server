@@ -1,9 +1,10 @@
 import PDFDocument from 'pdfkit'
 import cloudinary from 'cloudinary'
+import crypto from 'crypto'
 import dotenv from 'dotenv'
 import fs from 'fs'
 import path from 'path'
-import { generateQRMatrix } from './qrCode'
+import { generateQRCodePNGDataURL } from './qrCode'
 
 dotenv.config()
 
@@ -44,8 +45,8 @@ export const generateCertificatePDF = async (
     studentName = `User ${userId.slice(0, 8)}`,
     courseTitle = `Khóa học TMdemy #${courseId.slice(0, 8)}`,
     instructorName = 'Ban Giảng Huấn TMdemy',
-    certificateCode = `TMDEMY-CERT-${new Date().getFullYear()}-${userId.slice(0, 8).toUpperCase()}`,
-    verificationUrl = `${process.env.URL_CLIENT || 'http://localhost:3000'}/certificates/verify/${certificateCode}`,
+    certificateCode = `TMDEMY-CERT-${new Date().getFullYear()}-${crypto.randomBytes(12).toString('hex').toUpperCase()}`,
+    verificationUrl = `${(process.env.URL_CLIENT || 'http://localhost:3000').replace(/\/+$/, '')}/verify/${certificateCode}`,
     issuedAt = new Date()
   } = opts
 
@@ -216,28 +217,29 @@ export const generateCertificatePDF = async (
       .fillColor('#1e1b4b')
       .text(certificateCode)
 
-    // 7. QR Code (Right block)
-    const qrX = width - 190
-    const qrY = 300
+    // 7. QR Code (Right block) — ISO/IEC 18004 Level M with 4-module quiet zone PNG
+    const qrX = width - 195
+    const qrY = 296
+    const qrDisplaySize = 96
     try {
-      const qrMatrix = generateQRMatrix(verificationUrl)
-      const moduleSize = 2.2
-      for (let r = 0; r < qrMatrix.length; r++) {
-        for (let c = 0; c < qrMatrix[r].length; c++) {
-          if (qrMatrix[r][c]) {
-            doc.rect(qrX + c * moduleSize, qrY + r * moduleSize, moduleSize, moduleSize).fill('#1e1b4b')
-          }
-        }
-      }
+      const qrDataUrl = generateQRCodePNGDataURL(verificationUrl, {
+        scale: 4,
+        margin: 4,
+        darkColor: '#1e1b4b',
+        lightColor: '#ffffff'
+      })
+      const base64Payload = qrDataUrl.replace(/^data:image\/png;base64,/, '')
+      const qrPngBuffer = Buffer.from(base64Payload, 'base64')
+      doc.image(qrPngBuffer, qrX, qrY, { width: qrDisplaySize, height: qrDisplaySize })
       doc
         .font(fontRegular)
         .fontSize(8.5)
         .fillColor('#4b5563')
-        .text('Quét mã để xác thực trực tuyến', qrX - 20, qrY + qrMatrix.length * moduleSize + 6, {
+        .text('Quét mã để xác thực trực tuyến', qrX - 12, qrY + qrDisplaySize + 6, {
           width: 120,
           align: 'center'
         })
-    } catch (e) {
+    } catch {
       // Fallback text if QR encoding has issue
       doc
         .font(fontRegular)

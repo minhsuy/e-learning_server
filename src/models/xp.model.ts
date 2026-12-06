@@ -11,7 +11,8 @@ export const XPTransactionType = {
   LESSON_COMPLETED: 'LESSON_COMPLETED',
   QUIZ_COMPLETED: 'QUIZ_COMPLETED',
   DAILY_STREAK: 'DAILY_STREAK',
-  CODING_EXERCISE_COMPLETED: 'CODING_EXERCISE_COMPLETED'
+  CODING_EXERCISE_COMPLETED: 'CODING_EXERCISE_COMPLETED',
+  CODING_CLEAN_CODE_BONUS: 'CODING_CLEAN_CODE_BONUS'
 } as const
 
 export type XPTransactionType = (typeof XPTransactionType)[keyof typeof XPTransactionType]
@@ -133,3 +134,51 @@ export const createXPTransactionInputSchema = xpTransactionSchema.pick({
 })
 
 export type CreateXPTransactionInput = z.infer<typeof createXPTransactionInputSchema>
+
+// ==========================================
+// 3. STREAK V2 CALENDAR & MILESTONE MODELS
+// ==========================================
+
+export const STREAK_MILESTONE_THRESHOLDS = [3, 7, 14, 30, 60, 100] as const
+
+export const StreakWeeklyDayStatus = {
+  COMPLETED: 'COMPLETED',
+  FROZEN: 'FROZEN',
+  TODAY_PENDING: 'TODAY_PENDING',
+  MISSED: 'MISSED',
+  FUTURE: 'FUTURE'
+} as const
+
+export type StreakWeeklyDayStatus = (typeof StreakWeeklyDayStatus)[keyof typeof StreakWeeklyDayStatus]
+
+export type StreakCalendarDayStatus = Exclude<StreakWeeklyDayStatus, 'FUTURE'>
+
+export const weeklyActivityDaySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  dayLabel: z.enum(['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']),
+  status: z.nativeEnum(StreakWeeklyDayStatus),
+  activityCount: z.number().int().nonnegative(),
+  lessonCount: z.number().int().nonnegative(),
+  quizCount: z.number().int().nonnegative(),
+  codingCount: z.number().int().nonnegative(),
+  xpAwarded: z.number().int().nonnegative(),
+  isToday: z.boolean()
+})
+
+export type WeeklyActivityDay = z.infer<typeof weeklyActivityDaySchema>
+
+export const streakCalendarDaySchema = weeklyActivityDaySchema.extend({
+  status: z.enum(['COMPLETED', 'FROZEN', 'TODAY_PENDING', 'MISSED']),
+  streakDayNumber: z.number().int().nonnegative()
+})
+
+export type StreakCalendarDay = z.infer<typeof streakCalendarDaySchema>
+
+export const streakMilestonesSchema = z.object({
+  thresholds: z.array(z.number().int().positive()),
+  achievedMilestones: z.array(z.number().int().positive()),
+  nextMilestone: z.number().int().positive().nullable(),
+  daysToNextMilestone: z.number().int().nonnegative()
+})
+
+export type StreakMilestones = z.infer<typeof streakMilestonesSchema>

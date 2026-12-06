@@ -19,6 +19,7 @@ import {
 // 1. GET /api/teacher/statistics/overview
 export const getTeacherOverviewController = asyncHandler(
   async (req: Request, res: Response): Promise<any> => {
+    res.setHeader('Cache-Control', 'no-store')
     const { userId } = req.user as { userId: string }
     const result = await getTeacherOverviewService(userId)
     return res.status(result.success ? 200 : result.statusCode || 400).json(result)
@@ -28,12 +29,15 @@ export const getTeacherOverviewController = asyncHandler(
 // 2. GET /api/teacher/statistics/revenue
 export const getTeacherRevenueController = asyncHandler(
   async (req: Request, res: Response): Promise<any> => {
+    res.setHeader('Cache-Control', 'no-store')
     const { userId } = req.user as { userId: string }
-    const { period, startDate, endDate, courseId } = req.query as {
+    const { period, startDate, endDate, courseId, timeBasis, timezone } = req.query as {
       period?: string
       startDate?: string
       endDate?: string
       courseId?: string
+      timeBasis?: 'createdAt' | 'paidAt' | 'recognizedAt'
+      timezone?: string
     }
 
     const result = await getTeacherRevenueService({
@@ -41,7 +45,9 @@ export const getTeacherRevenueController = asyncHandler(
       period,
       startDate,
       endDate,
-      courseId
+      courseId,
+      timeBasis,
+      timezone
     })
 
     return res.status(result.success ? 200 : result.statusCode || 400).json(result)
@@ -51,6 +57,7 @@ export const getTeacherRevenueController = asyncHandler(
 // 3. GET /api/teacher/statistics/courses
 export const getTeacherCoursesStatsController = asyncHandler(
   async (req: Request, res: Response): Promise<any> => {
+    res.setHeader('Cache-Control', 'no-store')
     const { userId } = req.user as { userId: string }
     const { page, limit, sortBy, order, status } = req.query as {
       page?: string
@@ -76,6 +83,7 @@ export const getTeacherCoursesStatsController = asyncHandler(
 // 4. GET /api/teacher/statistics/enrollments
 export const getTeacherEnrollmentStatsController = asyncHandler(
   async (req: Request, res: Response): Promise<any> => {
+    res.setHeader('Cache-Control', 'no-store')
     const { userId } = req.user as { userId: string }
     const { period, startDate, endDate, courseId } = req.query as {
       period?: string
@@ -99,6 +107,7 @@ export const getTeacherEnrollmentStatsController = asyncHandler(
 // 5. GET /api/teacher/statistics/learning
 export const getTeacherLearningStatsController = asyncHandler(
   async (req: Request, res: Response): Promise<any> => {
+    res.setHeader('Cache-Control', 'no-store')
     const { userId } = req.user as { userId: string }
     const { courseId } = req.query as { courseId?: string }
 
@@ -114,6 +123,7 @@ export const getTeacherLearningStatsController = asyncHandler(
 // 6. GET /api/teacher/statistics/course-performance/:courseId
 export const getCoursePerformanceController = asyncHandler(
   async (req: Request, res: Response): Promise<any> => {
+    res.setHeader('Cache-Control', 'no-store')
     const { userId } = req.user as { userId: string }
     const { courseId } = req.params as { courseId: string }
 

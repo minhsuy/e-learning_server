@@ -3,7 +3,7 @@ import { prisma, PrismaTransactionClient } from '~/config/prisma'
 
 /**
  * TMDEMY — FUNCTIONAL REPOSITORY: NOTIFICATION
- * 
+ *
  * Provides database operations on PostgreSQL `notifications` table via Prisma Client singleton.
  * Conforms to AGENTS.md Functional Repository standards:
  * - Pure exported async functions
@@ -41,6 +41,13 @@ export const NOTIFICATION_PUBLIC_SELECT = {
 export type NotificationPublicPayload = Prisma.NotificationGetPayload<{
   select: typeof NOTIFICATION_PUBLIC_SELECT
 }>
+
+export const findOrderCompletionNotification = async (orderId: string, receiverId: string) =>
+  prisma.notification.findFirst({
+    where: { relatedId: orderId, receiverId, type: 'ORDER' },
+    orderBy: { createdAt: 'desc' },
+    select: NOTIFICATION_PUBLIC_SELECT
+  })
 
 // ==========================================
 // 2. QUERY & MUTATION FUNCTIONS
@@ -170,10 +177,7 @@ export const markAsRead = async (
 /**
  * Mark all unread notifications as read for a given user.
  */
-export const markAllAsRead = async (
-  receiverId: string,
-  tx?: PrismaTransactionClient
-): Promise<{ count: number }> => {
+export const markAllAsRead = async (receiverId: string, tx?: PrismaTransactionClient): Promise<{ count: number }> => {
   const client = tx || prisma
   const result = await client.notification.updateMany({
     where: {

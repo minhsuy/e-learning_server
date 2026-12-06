@@ -1,0 +1,14 @@
+PASS_BROWSER 01 Admin /admin/dashboard loads real isolated summary
+PASS_BROWSER 02 Admin /admin/orders renders real orders with SePay vs Manual actions
+PASS_BROWSER 03 Admin /admin/payments loads summary, diagnostics, reconciliation & OrderDetailModal with Admin referenceCode
+PASS_BROWSER 04 Admin /admin/analytics displays exact 1.725.000 VND, SVG charts, Free 0 VND separation, Teacher Sales & mobile viewport
+PASS_BROWSER 05 Admin navigating to /teacher/analytics is cleanly blocked by route-specific 403 guard with ZERO forbidden teacher API calls
+PASS_BROWSER 06 Teacher A /teacher/dashboard & /teacher/orders load live isolated data
+PASS_BROWSER 07 Teacher A /teacher/analytics displays exact 850.000 VND, legacy warning, SVG charts & custom enrollment 30-day fallback notice
+PASS_BROWSER 08 Teacher A owned Course Performance loads; foreign Course B URL tampering rejected with 403
+PASS_BROWSER 09 Student checkout with coupon -> VietQR instructions -> page refresh recovery -> simulated webhook -> Course access granted
+
+=============================================================
+STEP 08.5 BROWSER E2E RESULT: 9/9 groups passed, 0 runtime errors
+Screenshots saved to: d:\e-learning-project\e-learning\docs\progress\step08-5-browser-e2e
+=============================================================

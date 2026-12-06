@@ -1,9 +1,4 @@
-import {
-  ExerciseStatus,
-  Prisma,
-  SubmissionStatus,
-  TestCaseStatus
-} from '@prisma/client'
+import { ExerciseStatus, Prisma, SubmissionStatus, TestCaseStatus } from '@prisma/client'
 import { prisma, PrismaTransactionClient } from '~/config/prisma'
 import {
   findCodingExerciseById,
@@ -23,11 +18,7 @@ import { findCourseById } from '~/repositories/course.repository'
 import { findEnrollmentByUserAndCourse } from '~/repositories/enrollment.repository'
 import { findLessonById } from '~/repositories/lesson.repository'
 import { defaultE2BClient, IE2BClient } from '~/integrations/e2b/e2b.client'
-import {
-  CodeExecutionResult,
-  ExecutionContract,
-  TestCaseExecutionResult
-} from '~/models/codeExecution.model'
+import { CodeExecutionResult, ExecutionContract, TestCaseExecutionResult } from '~/models/codeExecution.model'
 import { executeTestSuite } from '~/services/codeExecution.service'
 import {
   findCompletionByUserAndExercise,
@@ -35,20 +26,20 @@ import {
 } from '~/repositories/codingCompletion.repository'
 import { findProgress } from '~/repositories/progress.repository'
 import { awardCodingExerciseCompletionXP } from '~/services/xp.service'
-import { recordLearningActivityStreak } from '~/services/streak.service'
+import { recordMeaningfulLearningActivity } from '~/services/streak.service'
 import { UserRole } from '~/types/enum'
 import { ServiceResponse } from '~/types/type'
 import { isValidUUID } from '~/utils/uuid'
 
 /**
  * TMDEMY — CODING SUBMISSION SERVICE (STEP 4)
- * 
+ *
  * Implements business workflows for:
  * 1. Student Run (`POST /api/coding-exercises/:id/run`)
  * 2. Student Submit (`POST /api/coding-exercises/:id/submit`)
  * 3. Submission History (`GET /api/coding-exercises/:id/submissions`)
  * 4. Submission Detail (`GET /api/coding-exercises/:id/submissions/:submissionId`)
- * 
+ *
  * Strict Architectural Guarantees:
  * - Course enrollment & lesson access enforced before sandbox execution.
  * - Anti-cheat redaction: Hidden test inputs/outputs are never leaked to students.
@@ -283,7 +274,7 @@ export const submitCodeService = async (
     revisionId: revision.id,
     userId,
     sourceCode,
-    language: 'javascript',
+    language: exercise.programmingLanguage || 'javascript',
     status: SubmissionStatus.PENDING,
     score: 0,
     maxScore: 100,
@@ -396,23 +387,27 @@ export const submitCodeService = async (
     completedAt: null as Date | null
   }
 
-  let rewardsInfo = {
+  const rewardsInfo = {
     codingXpAwarded: 0,
     dailyStreakXpAwarded: 0,
     totalXpAwarded: 0
   }
 
-  let streakInfo: {
-    currentStreak: number
-    longestStreak: number
-    dailyXpAwarded: number
-    isFirstActivityToday: boolean
-  } | undefined = undefined
+  let streakInfo:
+    | {
+        currentStreak: number
+        longestStreak: number
+        dailyXpAwarded: number
+        isFirstActivityToday: boolean
+      }
+    | undefined = undefined
 
-  let progressInfo: {
-    courseProgress: number
-    lessonCompleted: boolean
-  } | undefined = undefined
+  let progressInfo:
+    | {
+        courseProgress: number
+        lessonCompleted: boolean
+      }
+    | undefined = undefined
 
   if (executionResult.status === SubmissionStatus.ACCEPTED) {
     try {
@@ -490,8 +485,13 @@ export const submitCodeService = async (
     }
 
     try {
-      // 2. Record Learning Activity Streak (Idempotent per calendar day in Asia/Ho_Chi_Minh)
-      const streakRes = await recordLearningActivityStreak({ userId })
+      // 2. Atomically record Course-Specific Activity & Learning Activity Streak (Asia/Ho_Chi_Minh)
+      const activityRes = await recordMeaningfulLearningActivity({
+        userId,
+        courseId: exercise.courseId,
+        activityType: 'CODING_EXERCISE_COMPLETED'
+      })
+      const streakRes = activityRes.streak
       if (streakRes.success) {
         const dailyXp = streakRes.dailyXpAwarded || 0
         rewardsInfo.dailyStreakXpAwarded = dailyXp
@@ -502,8 +502,9 @@ export const submitCodeService = async (
           isFirstActivityToday: streakRes.isFirstActivityToday
         }
       }
-    } catch {
-      // Streak non-blocking fallback
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err)
+      console.error(`[CodingSubmissionService] Failed to record course activity/streak for user ${userId}: ${msg}`)
     }
 
     rewardsInfo.totalXpAwarded = rewardsInfo.codingXpAwarded + rewardsInfo.dailyStreakXpAwarded
@@ -665,36 +666,35 @@ export const getSubmissionDetailService = async ({
     }
   }
 
-  // Ownership verification:
+  // Ownership & course author verification:
   // - Students can ONLY view their own submission
-  // - Teachers can view if course owner or authorized
+  // - Teachers can view if owner OR course author
   // - Admins can view any submission
   const isOwner = submission.userId === userId
   const isAdmin = String(role).toLowerCase() === 'admin'
   const isTeacher = String(role).toLowerCase() === 'teacher'
 
-  if (!isOwner && !isAdmin) {
-    if (isTeacher) {
-      const exercise = await findCodingExerciseById(exerciseId)
-      if (exercise) {
-        const course = await findCourseById(exercise.courseId)
-        if (!course || course.authorId !== userId) {
-          return { success: false, statusCode: 403, message: 'You do not have permission to view this submission' }
-        }
-      } else {
-        return { success: false, statusCode: 403, message: 'You do not have permission to view this submission' }
-      }
-    } else {
-      return { success: false, statusCode: 403, message: 'You do not have permission to view this submission' }
+  let isCourseAuthor = false
+  if (isTeacher) {
+    const exercise = await findCodingExerciseById(exerciseId)
+    if (exercise) {
+      const course = await findCourseById(exercise.courseId)
+      isCourseAuthor = Boolean(course && course.authorId === userId)
     }
   }
 
-  // Anti-cheat redaction:
-  // If the requester is a student (not admin / teacher), redact hidden test cases
+  if (!isOwner && !isAdmin && !isCourseAuthor) {
+    return { success: false, statusCode: 403, message: 'You do not have permission to view this submission' }
+  }
+
+  // MNT-05 Anti-cheat redaction:
+  // Only Admins and the Course Author may view hidden test case details.
+  // A teacher enrolled as a student in another instructor's course must have hidden tests redacted.
+  const canViewHiddenTests = isAdmin || (isTeacher && isCourseAuthor)
   const sanitizedResults = submission.results.map((r) => {
     const isHidden = r.testCase?.isHidden ?? false
 
-    if (isHidden && !isAdmin && !isTeacher) {
+    if (isHidden && !canViewHiddenTests) {
       return {
         id: r.id,
         testCaseId: r.testCaseId,
@@ -754,9 +754,7 @@ export const getSubmissionDetailService = async ({
 // 5. STALE PENDING SUBMISSIONS RECOVERY
 // ==========================================
 
-export const recoverStalePendingSubmissionsService = async (
-  thresholdMinutes: number = 5
-): Promise<ServiceResponse> => {
+export const recoverStalePendingSubmissionsService = async (thresholdMinutes: number = 5): Promise<ServiceResponse> => {
   const cutoff = new Date(Date.now() - thresholdMinutes * 60 * 1000)
   const result = await updateManyStaleSubmissions(cutoff, {
     status: SubmissionStatus.INTERNAL_ERROR,
@@ -774,4 +772,3 @@ export const recoverStalePendingSubmissionsService = async (
     }
   }
 }
-

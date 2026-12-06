@@ -1,0 +1,37 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  write to custom object with { processEnv: myObject }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  suppress all logs with { quiet: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  load multiple .env files with { path: ['.env.local', '.env'] }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 📡 add observability to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔄 add secrets lifecycle management: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  specify custom .env file path with { path: '/custom/path/.env' }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔄 add secrets lifecycle management: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  specify custom .env file path with { path: '/custom/path/.env' }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ✅ audit secrets and track compliance: https://dotenvx.com/ops
+=== STEP 09.4 TEACHER & ADMIN EARNINGS HTTP API SUITE (DB: tmdemy_step094_test_c6c9048cc44b) ===
+PASS [STEP09.4] 1. Auth & RBAC: 401 unauth, 403 USER, 403 INACTIVE TEACHER, 403 INACTIVE ADMIN, 403 cross-role
+PASS [STEP09.4] 2. Strict Zod validation: rejects teacherId query param, bad UUIDs, invalid calendar dates, bad holdingPeriodDays/BPS, oversized recon range
+PASS [STEP09.4] 3. Admin Policy & Activation HTTP lifecycle: 409 enable without policy, 201 create v1, 200 activate, 409 stale expectedCurrentVersion, 201 v2 & v3
+{"component":"commission","event":"commission_recognized","orderId":"7b237299-a8b1-4dc8-93ab-85cf71f3a16e","paymentTransactionId":"d3336699-a107-4cf7-9e41-9d0a13a3e5b7","earningId":"f4de2574-cd6d-4ea4-82b7-b6b114b54e67","policyVersion":3,"outcome":"PENDING","durationMs":57}
+{"component":"commission","event":"commission_recognized","orderId":"6211d7fb-3fde-46fa-b821-e030ed308b6b","paymentTransactionId":"1c2e12d1-bb29-49b5-bd0a-8b64101ce6fe","earningId":"0918ab1b-59e1-49f8-9a00-6660e9ac2973","policyVersion":3,"outcome":"PENDING","durationMs":26}
+{"component":"commission","event":"commission_recognized","orderId":"a007be43-f6f4-4741-8f96-64bbfc6c97da","paymentTransactionId":"8b6b123c-ca03-4cfb-9e49-bdccb00b092f","earningId":"c0c589e6-0fd7-4ab0-9652-c3acaab4163f","policyVersion":4,"outcome":"AVAILABLE","durationMs":26}
+{"component":"commission","event":"commission_recognized","orderId":"b208a3fc-b982-4dd2-bd31-b489cbc5c04c","paymentTransactionId":"7923eea3-8d5b-4e5f-b3d4-996483cb3b5e","earningId":"6a9e59fb-aaf1-4a17-a30e-a1537bea975d","policyVersion":4,"outcome":"AVAILABLE","durationMs":25}
+PASS [STEP09.4] 4. Teacher HTTP endpoints: overview, list, detail, statistics (zero-filled), transactions, exact whole-VND strings, no-store, zero writes, sanitization
+PASS [STEP09.4] 5. Ownership isolation: cross-teacher detail 403, missing 404, course ownership transfer preserves historical TeacherEarning visibility
+{"component":"commission","event":"earning_released","earningId":"515dfeb0-7941-4ff7-bbd4-50e4e04d347c","teacherId":"bd5641f5-84f4-4683-8422-da086240e547","outcome":"RELEASED","durationMs":8,"releaseDelayMs":259200016}
+PASS [STEP09.4] 6. End-to-end release reflected via HTTP overview & transactions (real PostgreSQL release flow)
+{"component":"commission","event":"reconciliation_completed","durationMs":14,"anomalyCount":0,"status":"CONSISTENT"}
+PASS [STEP09.4] 7. Admin HTTP endpoints: /earnings, /earnings/:id (sanitized), /earnings/statistics, /teachers/:teacherId/earnings (INACTIVE teacher), /earnings/reconciliation (CONSISTENT, read-only)
+
+====================================================================
+STEP 09.4 TEACHER & ADMIN EARNINGS HTTP API TEST SUMMARY
+  TOTAL PASSED: 7
+  TOTAL FAILED: 0
+====================================================================

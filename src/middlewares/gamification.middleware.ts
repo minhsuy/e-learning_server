@@ -22,3 +22,7 @@ export const xpHistoryQueryValidator = [
 
   query('type').optional().isIn(Object.values(XPTransactionType)).withMessage('Invalid XP transaction type')
 ]
+
+export const streakCalendarQueryValidator = [
+  query('days').optional().isInt({ min: 7, max: 90 }).withMessage('days must be an integer between 7 and 90')
+]

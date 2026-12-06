@@ -1,0 +1,74 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  load multiple .env files with { path: ['.env.local', '.env'] }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent building .env in docker: https://dotenvx.com/prebuild
+[SAFETY] Verified isolated PostgreSQL DB via SELECT current_database(): tmdemy_step0911_test_0e87a278be0d
+
+--- PART 1: Shared Exact Monetary Calculation & Validation Unit Tests ---
+PASS [UNIT] U1. Integer course prices accepted (0, 1, 99999, 500000, 9999999999)
+PASS [UNIT] U2. Fractional, negative, overflow & malformed course prices rejected
+PASS [UNIT] U3. Fixed-amount (NUMBER) whole-VND coupons accepted & fractional/non-positive/overflow rejected
+PASS [UNIT] U4. Percentage coupon validation: decimal rates accepted (<=2 dp, <=100%), out-of-range & >2 dp rejected
+PASS [UNIT] U5. Percentage coupon FLOOR rounding: 99,999 VND @ 10% -> discount=9,999, total=90,000 + decimal percentage rates
+PASS [UNIT] U6. Maximum discount clamping, Free Orders, Full-Discount Orders & exact commission calculator compatibility
+
+--- PART 2: Course, Coupon & Checkout Compatibility Integration Tests ---
+PASS [INTEGRATION] I1. Course create/update services accept whole VND and reject fractional price & old_price (400)
+PASS [INTEGRATION] I2. Coupon create/update/check services reject fractional NUMBER, allow decimal PERCENTAGE, block type-switch with fractional value, and floor checkCouponService consistently
+[Notification Socket.IO Dispatch Error]: Error: Socket.IO not initialized!
+    at getIO (D:\e-learning-project\e-learning_server\src\socket\initSocket.ts:247:18)
+    at pushNotificationService (D:\e-learning-project\e-learning_server\src\services\notification.service.ts:214:16)
+    at async createOrderService (D:\e-learning-project\e-learning_server\src\services\order.service.ts:233:5)
+    at async <anonymous> (D:\e-learning-project\e-learning_server\scripts\test_step09_1_1_monetary_hardening.ts:377:27)
+    at async check (D:\e-learning-project\e-learning_server\scripts\test_step09_1_1_monetary_hardening.ts:41:5)
+    at async main (D:\e-learning-project\e-learning_server\scripts\test_step09_1_1_monetary_hardening.ts:329:3)
+PASS [INTEGRATION] I3. H3 Blocker Resolution: Incompatible legacy fractional course/coupon CANNOT create new SePay or manual Orders (HTTP 400)
+PASS [INTEGRATION] I4. New SePay Order (99,999 VND + 10% -> discount=9,999, total=90,000) settles & passes ALL STEP 09.1/09.1.1 TeacherEarning + Ledger constraints
+[Notification Socket.IO Dispatch Error]: Error: Socket.IO not initialized!
+    at getIO (D:\e-learning-project\e-learning_server\src\socket\initSocket.ts:247:18)
+    at pushNotificationService (D:\e-learning-project\e-learning_server\src\services\notification.service.ts:214:16)
+    at async createOrderService (D:\e-learning-project\e-learning_server\src\services\order.service.ts:233:5)
+    at async <anonymous> (D:\e-learning-project\e-learning_server\scripts\test_step09_1_1_monetary_hardening.ts:482:24)
+    at async check (D:\e-learning-project\e-learning_server\scripts\test_step09_1_1_monetary_hardening.ts:41:5)
+    at async main (D:\e-learning-project\e-learning_server\scripts\test_step09_1_1_monetary_hardening.ts:467:3)
+PASS [INTEGRATION] I5. Full-discount clamped SePay & manual checkout produce COMPLETED FREE orders with discount === amount and total === 0
+PASS [INTEGRATION] I6. Existing Pending Order Preservation (Section 5): pre-existing fractional pending SePay Order is reused untouched and settles without losing transferred funds
+
+--- PART 3: Section 6 Additive Commission DB Hardening Tests (Migration #19) ---
+PASS [DB] D1. Migration #19 GiST EXCLUDE constraints & deferred constraint trigger installed
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23P01`. Message: `ERROR: conflicting key value violates exclusion constraint "excl_commission_activation_no_overlap"
+DETAIL: Key (tsrange(effective_from, effective_until, '[)'::text))=(["2026-10-05 00:00:00","2026-10-15 00:00:00")) conflicts with existing key (tsrange(effective_from, effective_until, '[)'::text))=(["2026-10-01 00:00:00","2026-10-10 00:00:00")).`
+PASS [DB] D2. Concurrent READ COMMITTED overlapping CommissionActivationWindow inserts: GiST EXCLUDE allows exactly 1 winner and rejects 1 with 23P01
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23P01`. Message: `ERROR: conflicting key value violates exclusion constraint "excl_commission_policies_no_overlap"
+DETAIL: Key (tsrange(effective_from, effective_until, '[)'::text))=(["2026-09-05 00:00:00","2026-09-15 00:00:00")) conflicts with existing key (tsrange(effective_from, effective_until, '[)'::text))=(["2026-09-01 00:00:00","2026-09-10 00:00:00")).`
+PASS [DB] D3. Concurrent READ COMMITTED overlapping CommissionPolicy inserts: GiST EXCLUDE allows exactly 1 winner and rejects 1 with 23P01
+prisma:error 
+Invalid `prisma.teacherEarning.create()` invocation:
+
+
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "TeacherEarning.teacher_id must match the Course author at recognition time", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+prisma:error 
+Invalid `prisma.teacherEarning.create()` invocation:
+
+
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "TeacherEarning.original_course_id must match Order.course_id", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+PASS [DB] D4. TeacherEarning misattribution to another course owner or wrong course rejected by hardened insert trigger
+prisma:error transaction failed to commit
+PASS [DB] D5. Deferred constraint trigger blocks silent PENDING -> AVAILABLE without EARNING_RELEASED ledger entry, and permits complete atomic release
+
+====================================================================
+STEP 09.1.1 MONETARY & INTEGRITY HARDENING SUMMARY
+  Unit checks passed:        6
+  DB hardening checks:       5
+  Integration checks passed: 6
+  TOTAL PASSED:              17
+  TOTAL FAILED:              0
+====================================================================

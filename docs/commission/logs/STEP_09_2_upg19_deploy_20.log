@@ -1,0 +1,15 @@
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "tmdemy_step092_upg_2260561fa471", schema "public" at "localhost:5432"
+
+20 migrations found in prisma/migrations
+
+Applying migration `20261120210000_commission_recognition_coordination_and_invariants`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261120210000_commission_recognition_coordination_and_invariants/
+    └─ migration.sql
+      
+All migrations have been successfully applied.

@@ -1,0 +1,131 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent building .env in docker: https://dotenvx.com/prebuild
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+PASS 01 Paid order creates secure code, pending state, no enrollment
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`payment_code`)
+PASS 02 P2002 rolls back and retries entire order creation unit
+{"component":"commission","event":"commission_feature_disabled","orderId":"c530230c-9dad-4fa4-acc1-aca3784e3c6a","paymentTransactionId":"9cff2c67-5a90-46c9-abdb-5ca9b3e1b8d7","reason":"FEATURE_DISABLED","durationMs":43}
+PASS 03 Business order code and payment code remain separate
+PASS 04 Expiry is exactly 30 minutes from creation
+PASS 05 Free course completes without bank config or payment code
+PASS 06 Existing manual paid and free service paths are unchanged
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+PASS 07 Concurrent creation reuses one active order
+PASS 08 Coupon discount is backend-calculated; unpaid usage remains zero
+{"component":"commission","event":"commission_feature_disabled","orderId":"9279eb2e-f053-4beb-9417-a14594aadd58","paymentTransactionId":"71c9becf-5474-4862-8da3-fd126c9d286b","reason":"FEATURE_DISABLED","durationMs":41}
+PASS 09 Exact payment fulfills all durable effects atomically
+PASS 10 Underpayment
+PASS 11 Overpayment
+PASS 12 Unknown code
+PASS 13 Wrong bank account
+PASS 14 Outgoing transfer
+PASS 15 Expired order is preserved for review
+{"component":"commission","event":"commission_feature_disabled","orderId":"6162561a-9517-43e8-8703-27f1d680c5f5","paymentTransactionId":"cf603ef4-d3eb-44ed-aca7-f1e7add9948d","reason":"FEATURE_DISABLED","durationMs":17}
+PASS 16 Duplicate transaction is idempotent
+{"component":"commission","event":"commission_feature_disabled","orderId":"44aa70cf-6ec1-4d30-a0dc-c57e6f71fe81","paymentTransactionId":"72e54b15-e246-4116-a6f7-29de79c4f5d6","reason":"FEATURE_DISABLED","durationMs":17}
+PASS 17 Different transfer on completed order is reconciled without fulfillment
+{"component":"commission","event":"commission_feature_disabled","orderId":"28e6e4d9-6f52-49bd-ac29-24c03da3c6f8","paymentTransactionId":"cba7f384-1dba-48e0-bfc6-292e62144528","reason":"FEATURE_DISABLED","durationMs":18}
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+PASS 18 Concurrent distinct and duplicate transfers fulfill once
+prisma:error 
+Invalid `prisma.paymentTransaction.create()` invocation:
+
+
+Foreign key constraint violated: `payment_transactions_order_id_fkey (index)`
+PASS 19 Database FK failure rolls back all critical writes
+{"component":"commission","event":"commission_feature_disabled","orderId":"9d2a7126-c0c2-477a-9e01-8ee700e1874f","paymentTransactionId":"1eacb120-dd6a-4bf3-8947-bedb27c3748a","reason":"FEATURE_DISABLED","durationMs":37}
+prisma:error 
+Invalid `prisma.coupon.updateMany()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+PASS 20 Concurrent payments consume exactly one last coupon slot
+PASS 21 Correct raw HMAC passes
+PASS 22 Modified body fails HMAC
+PASS 23 Stale, future and malformed timestamps fail
+PASS 24 Missing/malformed signatures and empty secret fail
+prisma:error 
+Invalid `prisma.paymentWebhookEvent.create()` invocation:
+
+
+Unique constraint failed on the fields: (`provider_transaction_id`)
+PASS 25 Concurrent inbox ingestion creates one event
+{"component":"commission","event":"commission_feature_disabled","orderId":"daaac81a-18af-4b1b-bd7a-e788f72d3359","paymentTransactionId":"cc43f964-9399-4b3e-bc8b-f1d050e93e19","reason":"FEATURE_DISABLED","durationMs":19}
+PASS 26 Inbox failure metadata and due retry recover safely
+PASS 27 Duplicate delivery never resets terminal inbox
+PASS 28 Forged authentication object cannot fulfill or enter inbox
+PASS 29 BIGINT transaction identifiers retain exact precision
+PASS 30 VietQR uses encoded official URL and trusted order amount
+PASS 31 Expired attempt allows new order without editing historical row
+PASS 32 Manual pending order blocks opt-in conversion
+PASS 33 Existing enrollment is preserved and triggers manual review
+PASS 34 Claim ownership fences stale attempts
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`code`)
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`code`)
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`code`)
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`code`)
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`code`)
+PASS 35 P2002 retry budget is bounded
+PASS 37 Historical manual approval still enrolls; SePay manual bypass is blocked
+{"component":"commission","event":"commission_feature_disabled","orderId":"a67404ec-048f-4ba0-9352-66a82e981adb","paymentTransactionId":"a483da93-717a-48c3-93e3-3a90a683ab8c","reason":"FEATURE_DISABLED","durationMs":19}
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+PASS 38 Legacy completion and SePay cannot exceed shared coupon capacity
+PASS 39 Multi-use coupon increments cannot overshoot remaining capacity
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+PASS 40 Concurrent legacy and SePay creation leave one active purchase
+PASS 41 Non-owner manual authorization remains 403 for SePay orders
+PASS 42 Coupon eligibility is revalidated after money arrives
+PASS 43 Coupon increment rolls back with later fulfillment failure
+{"component":"commission","event":"commission_feature_disabled","orderId":"cd4da745-3917-4cb3-a83d-658ca4c143ed","paymentTransactionId":"cdfafa73-01c5-4cd4-a03c-a5d70fd49368","reason":"FEATURE_DISABLED","durationMs":17}
+PASS 44 Canceled enrollment reactivates without resetting progress
+PASS 36 Cleanup restores original Orders/Coupons/Enrollments snapshot
+RESULT 44 passed; 0 failed; 44 total

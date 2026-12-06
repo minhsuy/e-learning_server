@@ -1,0 +1,13 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🗂️ backup and recover secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 📡 add observability to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔄 add secrets lifecycle management: https://dotenvx.com/ops
+=== STEP 10.1 PAYOUT CORRUPTION RECONCILIATION SUITE (DB: tmdemy_step101_corrupt_c6c9048cc44b) ===
+{"component":"commission","event":"payout_requested","payoutId":"b9be12cc-ec90-436a-be97-26f949ddd90b","teacherId":"06b3489c-cefd-439e-98ee-d42d697b62f0","outcome":"REQUESTED","durationMs":19}
+{"component":"commission","event":"payout_requested","payoutId":"f569a907-b4f9-49e3-9a52-38acf7806fd0","teacherId":"06b3489c-cefd-439e-98ee-d42d697b62f0","outcome":"REQUESTED","durationMs":8}
+{"component":"commission","event":"payout_paid","payoutId":"f569a907-b4f9-49e3-9a52-38acf7806fd0","teacherId":"06b3489c-cefd-439e-98ee-d42d697b62f0","outcome":"PAID","durationMs":11}
+{"component":"commission","event":"payout_requested","payoutId":"a4dfeb87-c762-489d-a485-7231b71d5db2","teacherId":"06b3489c-cefd-439e-98ee-d42d697b62f0","outcome":"REQUESTED","durationMs":8}
+{"component":"commission","event":"payout_rejected","payoutId":"a4dfeb87-c762-489d-a485-7231b71d5db2","teacherId":"06b3489c-cefd-439e-98ee-d42d697b62f0","outcome":"REJECTED","durationMs":9}
+{"component":"commission","event":"reconciliation_completed","durationMs":16,"anomalyCount":0,"status":"CONSISTENT"}
+{"component":"commission","event":"reconciliation_completed","durationMs":12,"anomalyCount":10,"status":"INCONSISTENT"}
+PASS [CORRUPTION] Reconciliation detected all payout anomalies (10 total, absoluteDrift=590000 VND)
+STEP 10.1 CORRUPTION SUMMARY: passed=1, failed=0

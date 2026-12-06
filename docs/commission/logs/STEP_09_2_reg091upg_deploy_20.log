@@ -1,0 +1,21 @@
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "tmdemy_step091_upg_494b28d3df48", schema "public" at "localhost:5432"
+
+20 migrations found in prisma/migrations
+
+Applying migration `20261120194500_add_commission_foundation`
+Applying migration `20261120203000_harden_commission_integrity`
+Applying migration `20261120210000_commission_recognition_coordination_and_invariants`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261120194500_add_commission_foundation/
+    └─ migration.sql
+  └─ 20261120203000_harden_commission_integrity/
+    └─ migration.sql
+  └─ 20261120210000_commission_recognition_coordination_and_invariants/
+    └─ migration.sql
+      
+All migrations have been successfully applied.

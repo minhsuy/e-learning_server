@@ -8,14 +8,17 @@ import {
 import { CourseSpecificAnalytics, CourseComparisonAnalytics } from '~/services/courseSpecificAnalytics.service'
 import { ResolvedCourseEntity } from '~/services/courseEntityResolver.service'
 import { CourseMetric } from '~/models/analyticsIntent.model'
+import { escapeTelegramHtml } from './telegramFormatting'
 
 /**
  * TMDEMY — TELEGRAM ANALYTICS MESSAGE FORMATTER (TG-03B / TG-04D)
  *
- * Provides safe, clean, localized Vietnamese Markdown formatting for Telegram bot analytics responses.
+ * Provides safe, clean, localized Vietnamese HTML formatting (`parse_mode: 'HTML'`)
+ * for Telegram bot analytics responses.
  *
  * RESILIENCE INVARIANTS:
- * 1. Safe Markdown escaping prevents Telegram API parse errors when titles or names include `*`, `_`, etc.
+ * 1. Safe HTML escaping (`escapeTelegramHtml`) prevents Telegram API entity parse errors
+ *    when titles, emails, or names include `_`, `*`, `<`, `>`, `&`, `[`, `]`, etc.
  * 2. Guaranteed zero `undefined`, `null`, or `NaN` outputs.
  * 3. Graceful handling of zero-sales, empty arrays, or newly onboarded teachers.
  * 4. Consistent Vietnam currency formatting (`VND`).
@@ -23,12 +26,14 @@ import { CourseMetric } from '~/models/analyticsIntent.model'
  * 6. Explicit label for course list prices (`Giá bán: ...`) to prevent confusion with earned revenue.
  */
 
+export { escapeTelegramHtml }
+
 /**
- * Escapes characters with special meaning in Telegram Markdown mode.
+ * Legacy helper retained for backward compatibility with existing callers/tests.
  */
 export function escapeMarkdown(text: string | null | undefined): string {
   if (!text) return ''
-  return String(text).replace(/([*_`\[\]()])/g, '\\$1')
+  return String(text).replace(/([*_`[\]()])/g, '\\$1')
 }
 
 /**
@@ -48,12 +53,9 @@ export function formatCount(count: number | null | undefined): string {
 }
 
 /**
- * Formats /revenue response message.
+ * Formats /revenue response message (Telegram HTML).
  */
-export function formatRevenueMessage(
-  teacherName: string,
-  data: TeacherRevenueAnalytics
-): string {
+export function formatRevenueMessage(teacherName: string, data: TeacherRevenueAnalytics): string {
   const summary = data.summary
   const kpis = data.kpis
   const topCourses = data.topCourses || []
@@ -61,125 +63,116 @@ export function formatRevenueMessage(
   const topCoursesSection =
     topCourses.length > 0
       ? [
-          '🏆 *Top khóa học doanh thu cao nhất:*',
+          '🏆 <b>Top khóa học doanh thu cao nhất:</b>',
           ...topCourses.slice(0, 5).map((c, idx) => {
-            const title = escapeMarkdown(c.title)
-            return `${idx + 1}. *${title}*: ${formatVND(c.revenue)} (${formatCount(c.soldCount)} lượt bán)`
+            const title = escapeTelegramHtml(c.title)
+            return `${idx + 1}. <b>${title}</b>: ${formatVND(c.revenue)} (${formatCount(c.soldCount)} lượt bán)`
           })
         ]
-      : ['🏆 *Top khóa học:* _Chưa có dữ liệu bán khóa học trong kỳ này_']
+      : ['🏆 <b>Top khóa học:</b> <i>Chưa có dữ liệu bán khóa học trong kỳ này</i>']
 
   const lines = [
-    `💰 *BÁO CÁO DOANH THU — ${summary.periodLabel.toUpperCase()}*`,
-    `👨‍🏫 Giảng viên: *${escapeMarkdown(teacherName)}*`,
+    `💰 <b>BÁO CÁO DOANH THU — ${escapeTelegramHtml(summary.periodLabel.toUpperCase())}</b>`,
+    `👨‍🏫 Giảng viên: <b>${escapeTelegramHtml(teacherName)}</b>`,
     '',
-    `• Doanh thu thực nhận (Net): *${formatVND(summary.netRevenue)}*`,
+    `• Doanh thu thực nhận (Net): <b>${formatVND(summary.netRevenue)}</b>`,
     `• Doanh thu gốc (Gross): ${formatVND(summary.grossRevenue)}`,
     `• Giảm giá qua Coupon: ${formatVND(summary.totalDiscount)}`,
-    `• Đơn hàng thành công: *${formatCount(summary.completedOrders)}* đơn`,
+    `• Đơn hàng thành công: <b>${formatCount(summary.completedOrders)}</b> đơn`,
     `• Giá trị trung bình/đơn: ${formatVND(summary.averageOrderValue)}`,
     '',
     ...topCoursesSection,
     '',
-    '📊 *Chỉ số đối chiếu các mốc thời gian:*',
+    '📊 <b>Chỉ số đối chiếu các mốc thời gian:</b>',
     `• Hôm nay: ${formatVND(kpis.todayRevenue)}`,
     `• Tuần này: ${formatVND(kpis.thisWeekRevenue)}`,
     `• Tháng này: ${formatVND(kpis.thisMonthRevenue)}`,
-    `• Toàn thời gian: *${formatVND(kpis.allTimeRevenue)}*`
+    `• Toàn thời gian: <b>${formatVND(kpis.allTimeRevenue)}</b>`
   ]
 
   return lines.join('\n')
 }
 
 /**
- * Formats /orders response message.
+ * Formats /orders response message (Telegram HTML).
  */
-export function formatOrdersMessage(
-  teacherName: string,
-  data: TeacherOrderAnalytics
-): string {
+export function formatOrdersMessage(teacherName: string, data: TeacherOrderAnalytics): string {
   const summary = data.summary
   const salesByCourse = data.salesByCourse || []
 
   const topCourseSales =
     salesByCourse.length > 0
       ? [
-          '📚 *Chi tiết theo khóa học (Top phát sinh đơn):*',
+          '📚 <b>Chi tiết theo khóa học (Top phát sinh đơn):</b>',
           ...salesByCourse.slice(0, 5).map((c, idx) => {
-            const title = escapeMarkdown(c.title)
-            return `${idx + 1}. *${title}*: ${formatCount(c.completedOrders)}/${formatCount(c.totalOrders)} đơn thành công (${formatVND(c.realizedRevenue)})`
+            const title = escapeTelegramHtml(c.title)
+            return `${idx + 1}. <b>${title}</b>: ${formatCount(c.completedOrders)}/${formatCount(c.totalOrders)} đơn thành công (${formatVND(c.realizedRevenue)})`
           })
         ]
-      : ['📚 *Chi tiết theo khóa học:* _Chưa có đơn hàng nào phát sinh trong kỳ này_']
+      : ['📚 <b>Chi tiết theo khóa học:</b> <i>Chưa có đơn hàng nào phát sinh trong kỳ này</i>']
 
   const lines = [
-    `📦 *THỐNG KÊ ĐƠN HÀNG — ${summary.periodLabel.toUpperCase()}*`,
-    `👨‍🏫 Giảng viên: *${escapeMarkdown(teacherName)}*`,
+    `📦 <b>THỐNG KÊ ĐƠN HÀNG — ${escapeTelegramHtml(summary.periodLabel.toUpperCase())}</b>`,
+    `👨‍🏫 Giảng viên: <b>${escapeTelegramHtml(teacherName)}</b>`,
     '',
-    `• Tổng đơn hàng phát sinh: *${formatCount(summary.totalOrders)}* đơn`,
-    `• Hoàn thành: ✅ *${formatCount(summary.completedOrders)}* đơn`,
-    `• Chờ xử lý: ⏳ *${formatCount(summary.pendingOrders)}* đơn`,
-    `• Đã hủy / Từ chối: ❌ *${formatCount(summary.rejectedOrders)}* đơn`,
+    `• Tổng đơn hàng phát sinh: <b>${formatCount(summary.totalOrders)}</b> đơn`,
+    `• Hoàn thành: ✅ <b>${formatCount(summary.completedOrders)}</b> đơn`,
+    `• Chờ xử lý: ⏳ <b>${formatCount(summary.pendingOrders)}</b> đơn`,
+    `• Đã hủy / Từ chối: ❌ <b>${formatCount(summary.rejectedOrders)}</b> đơn`,
     '',
-    `• Doanh thu thực nhận: *${formatVND(summary.realizedRevenue)}*`,
+    `• Doanh thu thực nhận: <b>${formatVND(summary.realizedRevenue)}</b>`,
     `• Doanh thu đang chờ: ${formatVND(summary.pendingRevenue)}`,
-    `• Tỷ lệ chuyển đổi thành công: *${summary.conversionRate.toFixed(1)}%*`,
+    `• Tỷ lệ chuyển đổi thành công: <b>${summary.conversionRate.toFixed(1)}%</b>`,
     '',
     ...topCourseSales,
     '',
-    `🌐 *Tổng số đơn hàng toàn thời gian:* *${formatCount(data.allTimeTotalOrders)}* đơn`
+    `🌐 <b>Tổng số đơn hàng toàn thời gian:</b> <b>${formatCount(data.allTimeTotalOrders)}</b> đơn`
   ]
 
   return lines.join('\n')
 }
 
 /**
- * Formats /students response message.
+ * Formats /students response message (Telegram HTML).
  */
-export function formatStudentsMessage(
-  teacherName: string,
-  data: TeacherStudentAnalytics
-): string {
+export function formatStudentsMessage(teacherName: string, data: TeacherStudentAnalytics): string {
   const summary = data.summary
   const enrollmentsByCourse = data.enrollmentsByCourse || []
 
   const courseEnrollmentSection =
     enrollmentsByCourse.length > 0
       ? [
-          '📚 *Khóa học thu hút nhiều học viên nhất:*',
+          '📚 <b>Khóa học thu hút nhiều học viên nhất:</b>',
           ...enrollmentsByCourse.slice(0, 5).map((c, idx) => {
-            const title = escapeMarkdown(c.title)
-            return `${idx + 1}. *${title}*: ${formatCount(c.totalEnrollments)} lượt (${formatCount(c.activeCount)} đang học, ${formatCount(c.completedCount)} hoàn thành)`
+            const title = escapeTelegramHtml(c.title)
+            return `${idx + 1}. <b>${title}</b>: ${formatCount(c.totalEnrollments)} lượt (${formatCount(c.activeCount)} đang học, ${formatCount(c.completedCount)} hoàn thành)`
           })
         ]
-      : ['📚 *Khóa học thu hút học viên:* _Chưa có lượt đăng ký mới trong kỳ này_']
+      : ['📚 <b>Khóa học thu hút học viên:</b> <i>Chưa có lượt đăng ký mới trong kỳ này</i>']
 
   const lines = [
-    `👥 *THỐNG KÊ HỌC VIÊN — ${summary.periodLabel.toUpperCase()}*`,
-    `👨‍🏫 Giảng viên: *${escapeMarkdown(teacherName)}*`,
+    `👥 <b>THỐNG KÊ HỌC VIÊN — ${escapeTelegramHtml(summary.periodLabel.toUpperCase())}</b>`,
+    `👨‍🏫 Giảng viên: <b>${escapeTelegramHtml(teacherName)}</b>`,
     '',
-    `• Học viên có hoạt động trong kỳ: *${formatCount(summary.periodUniqueStudents)}* người`,
-    `• Học viên mới lần đầu đăng ký: 🆕 *${formatCount(summary.newStudents)}* người`,
-    `• Lượt ghi danh trong kỳ: *${formatCount(summary.periodEnrollments)}* lượt`,
+    `• Học viên có hoạt động trong kỳ: <b>${formatCount(summary.periodUniqueStudents)}</b> người`,
+    `• Học viên mới lần đầu đăng ký: 🆕 <b>${formatCount(summary.newStudents)}</b> người`,
+    `• Lượt ghi danh trong kỳ: <b>${formatCount(summary.periodEnrollments)}</b> lượt`,
     `  ├ Đang học chủ động: 📖 ${formatCount(summary.activeEnrollments)}`,
     `  ├ Đã hoàn thành khóa: 🎓 ${formatCount(summary.completedEnrollments)}`,
     `  └ Đã hủy ghi danh: ⚠️ ${formatCount(summary.canceledEnrollments)}`,
     '',
     ...courseEnrollmentSection,
     '',
-    `🌐 *Tổng số học viên duy nhất toàn thời gian:* *${formatCount(summary.totalUniqueStudentsAllTime)}* học viên`
+    `🌐 <b>Tổng số học viên duy nhất toàn thời gian:</b> <b>${formatCount(summary.totalUniqueStudentsAllTime)}</b> học viên`
   ]
 
   return lines.join('\n')
 }
 
 /**
- * Formats /courses response message.
+ * Formats /courses response message (Telegram HTML).
  */
-export function formatCoursesMessage(
-  teacherName: string,
-  data: TeacherCourseAnalytics
-): string {
+export function formatCoursesMessage(teacherName: string, data: TeacherCourseAnalytics): string {
   const summary = data.summary
   const bestRev = data.bestSellingByRevenue
   const bestVol = data.bestSellingByVolume
@@ -187,8 +180,8 @@ export function formatCoursesMessage(
 
   if (summary.totalCourses === 0) {
     return [
-      '📚 *DANH MỤC KHÓA HỌC & HIỆU QUẢ KINH DOANH*',
-      `👨‍🏫 Giảng viên: *${escapeMarkdown(teacherName)}*`,
+      '📚 <b>DANH MỤC KHÓA HỌC &amp; HIỆU QUẢ KINH DOANH</b>',
+      `👨‍🏫 Giảng viên: <b>${escapeTelegramHtml(teacherName)}</b>`,
       '',
       'ℹ️ Bạn hiện chưa tạo khóa học nào trên nền tảng TMdemy.',
       'Hãy truy cập cổng giảng viên trên website để bắt đầu tạo khóa học mới nhé!'
@@ -198,36 +191,36 @@ export function formatCoursesMessage(
   const zeroSalesSection =
     zeroSales.length > 0
       ? [
-          '💡 *Khóa học cần đẩy mạnh (Chưa có lượt bán):*',
-          ...zeroSales.slice(0, 5).map((c) => `• ${escapeMarkdown(c.title)} (Giá bán: ${formatVND(c.price)})`),
+          '💡 <b>Khóa học cần đẩy mạnh (Chưa có lượt bán):</b>',
+          ...zeroSales.slice(0, 5).map((c) => `• ${escapeTelegramHtml(c.title)} (Giá bán: ${formatVND(c.price)})`),
           ...(zeroSales.length > 5
-            ? [`_...và còn ${zeroSales.length - 5} khóa học khác chưa phát sinh doanh thu_`]
+            ? [`<i>...và còn ${zeroSales.length - 5} khóa học khác chưa phát sinh doanh thu</i>`]
             : [])
         ]
-      : ['💡 *Hiệu quả bán:* Tất cả các khóa học đã được duyệt đều đã có học viên đăng ký! 🎉']
+      : ['💡 <b>Hiệu quả bán:</b> Tất cả các khóa học đã được duyệt đều đã có học viên đăng ký! 🎉']
 
   const lines = [
-    '📚 *DANH MỤC KHÓA HỌC & HIỆU QUẢ KINH DOANH*',
-    `👨‍🏫 Giảng viên: *${escapeMarkdown(teacherName)}*`,
+    '📚 <b>DANH MỤC KHÓA HỌC &amp; HIỆU QUẢ KINH DOANH</b>',
+    `👨‍🏫 Giảng viên: <b>${escapeTelegramHtml(teacherName)}</b>`,
     '',
-    `• Tổng số khóa học: *${formatCount(summary.totalCourses)}* khóa`,
+    `• Tổng số khóa học: <b>${formatCount(summary.totalCourses)}</b> khóa`,
     `  ├ Đang hoạt động (Approved): ✅ ${formatCount(summary.approvedCourses)}`,
     `  ├ Chờ kiểm duyệt (Pending): ⏳ ${formatCount(summary.pendingCourses)}`,
     `  └ Bị từ chối (Rejected): ❌ ${formatCount(summary.rejectedCourses)}`,
     '',
-    `• Khóa học đã phát sinh doanh số: 🎯 *${formatCount(summary.coursesWithSalesCount)}* khóa`,
-    `• Khóa học chưa có doanh thu: ⚪ *${formatCount(summary.zeroSalesCoursesCount)}* khóa`,
+    `• Khóa học đã phát sinh doanh số: 🎯 <b>${formatCount(summary.coursesWithSalesCount)}</b> khóa`,
+    `• Khóa học chưa có doanh thu: ⚪ <b>${formatCount(summary.zeroSalesCoursesCount)}</b> khóa`,
     '',
-    '🌟 *Khóa học tiêu biểu:*',
+    '🌟 <b>Khóa học tiêu biểu:</b>',
     `• Doanh thu cao nhất: ${
       bestRev
-        ? `*${escapeMarkdown(bestRev.title)}* (${formatVND(bestRev.totalRevenue)} - ${formatCount(bestRev.completedOrders)} đơn)`
-        : '_Chưa có dữ liệu_'
+        ? `<b>${escapeTelegramHtml(bestRev.title)}</b> (${formatVND(bestRev.totalRevenue)} - ${formatCount(bestRev.completedOrders)} đơn)`
+        : '<i>Chưa có dữ liệu</i>'
     }`,
     `• Số lượng bán nhiều nhất: ${
       bestVol
-        ? `*${escapeMarkdown(bestVol.title)}* (${formatCount(bestVol.completedOrders)} đơn - ${formatVND(bestVol.totalRevenue)})`
-        : '_Chưa có dữ liệu_'
+        ? `<b>${escapeTelegramHtml(bestVol.title)}</b> (${formatCount(bestVol.completedOrders)} đơn - ${formatVND(bestVol.totalRevenue)})`
+        : '<i>Chưa có dữ liệu</i>'
     }`,
     '',
     ...zeroSalesSection
@@ -237,12 +230,9 @@ export function formatCoursesMessage(
 }
 
 /**
- * Formats /report response message (Executive Dashboard Summary).
+ * Formats /report response message (Executive Dashboard Summary, Telegram HTML).
  */
-export function formatReportMessage(
-  teacherName: string,
-  data: TeacherDashboardSummary
-): string {
+export function formatReportMessage(teacherName: string, data: TeacherDashboardSummary): string {
   const allTime = data.allTime
   const today = data.today
   const week = data.thisWeek
@@ -251,28 +241,28 @@ export function formatReportMessage(
 
   const topCourseHighlight = topCourse
     ? [
-        '🏆 *Khóa học dẫn đầu doanh thu:*',
-        `*${escapeMarkdown(topCourse.title)}*`,
-        `• Doanh thu mang lại: *${formatVND(topCourse.revenue)}*`,
-        `• Lượt bán thành công: *${formatCount(topCourse.soldCount)}* lượt`
+        '🏆 <b>Khóa học dẫn đầu doanh thu:</b>',
+        `<b>${escapeTelegramHtml(topCourse.title)}</b>`,
+        `• Doanh thu mang lại: <b>${formatVND(topCourse.revenue)}</b>`,
+        `• Lượt bán thành công: <b>${formatCount(topCourse.soldCount)}</b> lượt`
       ]
-    : ['🏆 *Khóa học dẫn đầu:* _Chưa có dữ liệu bán khóa học_']
+    : ['🏆 <b>Khóa học dẫn đầu:</b> <i>Chưa có dữ liệu bán khóa học</i>']
 
   const lines = [
-    '📊 *BÁO CÁO KINH DOANH TỔNG HỢP (EXECUTIVE REPORT)*',
-    `👨‍🏫 Giảng viên: *${escapeMarkdown(teacherName)}*`,
+    '📊 <b>BÁO CÁO KINH DOANH TỔNG HỢP (EXECUTIVE REPORT)</b>',
+    `👨‍🏫 Giảng viên: <b>${escapeTelegramHtml(teacherName)}</b>`,
     '',
-    '🌐 *Toàn thời gian (All-Time):*',
-    `• Doanh thu tích lũy: *${formatVND(allTime.totalRevenue)}*`,
-    `• Đơn hàng thành công: *${formatCount(allTime.completedOrders)}* / ${formatCount(allTime.totalOrders)} đơn`,
-    `• Học viên độc nhất: *${formatCount(allTime.uniqueStudents)}* học viên`,
-    `• Khóa học đã tạo: *${formatCount(allTime.totalCourses)}* khóa`,
-    `• Đánh giá trung bình: ⭐ *${allTime.averageRating.toFixed(2)}/5.0*`,
+    '🌐 <b>Toàn thời gian (All-Time):</b>',
+    `• Doanh thu tích lũy: <b>${formatVND(allTime.totalRevenue)}</b>`,
+    `• Đơn hàng thành công: <b>${formatCount(allTime.completedOrders)}</b> / ${formatCount(allTime.totalOrders)} đơn`,
+    `• Học viên độc nhất: <b>${formatCount(allTime.uniqueStudents)}</b> học viên`,
+    `• Khóa học đã tạo: <b>${formatCount(allTime.totalCourses)}</b> khóa`,
+    `• Đánh giá trung bình: ⭐ <b>${allTime.averageRating.toFixed(2)}/5.0</b>`,
     '',
-    '📅 *Diễn biến theo các kỳ gần nhất:*',
-    `• Hôm nay: *${formatVND(today.revenue)}* | ${formatCount(today.orders)} đơn | +${formatCount(today.newStudents)} học viên mới`,
-    `• Tuần này: *${formatVND(week.revenue)}* | ${formatCount(week.orders)} đơn | +${formatCount(week.newStudents)} học viên mới`,
-    `• Tháng này: *${formatVND(month.revenue)}* | ${formatCount(month.orders)} đơn | +${formatCount(month.newStudents)} học viên mới`,
+    '📅 <b>Diễn biến theo các kỳ gần nhất:</b>',
+    `• Hôm nay: <b>${formatVND(today.revenue)}</b> | ${formatCount(today.orders)} đơn | +${formatCount(today.newStudents)} học viên mới`,
+    `• Tuần này: <b>${formatVND(week.revenue)}</b> | ${formatCount(week.orders)} đơn | +${formatCount(week.newStudents)} học viên mới`,
+    `• Tháng này: <b>${formatVND(month.revenue)}</b> | ${formatCount(month.orders)} đơn | +${formatCount(month.newStudents)} học viên mới`,
     '',
     ...topCourseHighlight
   ]
@@ -281,33 +271,33 @@ export function formatReportMessage(
 }
 
 /**
- * Formats focused course-specific analytics message (TG-04D).
+ * Formats focused course-specific analytics message (TG-04D, Telegram HTML).
  */
 export function formatCourseSpecificMessage(
   teacherName: string,
   data: CourseSpecificAnalytics,
-  metric?: CourseMetric | null
+  _metric?: CourseMetric | null
 ): string {
   const { course, summary, allTime } = data
 
   const lines = [
-    '💰 *THỐNG KÊ KHÓA HỌC*',
-    `👨‍🏫 Giảng viên: *${escapeMarkdown(teacherName)}*`,
+    '💰 <b>THỐNG KÊ KHÓA HỌC</b>',
+    `👨‍🏫 Giảng viên: <b>${escapeTelegramHtml(teacherName)}</b>`,
     '',
-    `📚 Khóa học: *${escapeMarkdown(course.title)}*`,
-    `📅 Thời gian: *${escapeMarkdown(summary.periodLabel)}*`,
+    `📚 Khóa học: <b>${escapeTelegramHtml(course.title)}</b>`,
+    `📅 Thời gian: <b>${escapeTelegramHtml(summary.periodLabel)}</b>`,
     '',
-    '💵 *Chỉ số kinh doanh trong kỳ:*',
-    `• Doanh thu thực nhận: *${formatVND(summary.realizedRevenue)}*`,
-    `• Đơn hàng thành công: *${formatCount(summary.completedOrders)}* đơn`,
-    `• Giá trị trung bình/đơn: *${formatVND(summary.averageOrderValue)}*`,
-    `• Học viên mới ghi danh: *${formatCount(summary.periodEnrollments)}* học viên`,
+    '💵 <b>Chỉ số kinh doanh trong kỳ:</b>',
+    `• Doanh thu thực nhận: <b>${formatVND(summary.realizedRevenue)}</b>`,
+    `• Đơn hàng thành công: <b>${formatCount(summary.completedOrders)}</b> đơn`,
+    `• Giá trị trung bình/đơn: <b>${formatVND(summary.averageOrderValue)}</b>`,
+    `• Học viên mới ghi danh: <b>${formatCount(summary.periodEnrollments)}</b> học viên`,
     '',
-    '📌 *Thông tin niêm yết & Toàn thời gian:*',
-    `• Giá bán niêm yết: *${formatVND(course.price)}*`,
-    `• Tổng doanh thu tích lũy: *${formatVND(allTime.revenue)}*`,
-    `• Tổng đơn hàng tích lũy: *${formatCount(allTime.completedOrders)}* đơn`,
-    `• Tổng học viên toàn thời gian: *${formatCount(allTime.totalEnrollments)}* học viên`
+    '📌 <b>Thông tin niêm yết &amp; Toàn thời gian:</b>',
+    `• Giá bán niêm yết: <b>${formatVND(course.price)}</b>`,
+    `• Tổng doanh thu tích lũy: <b>${formatVND(allTime.revenue)}</b>`,
+    `• Tổng đơn hàng tích lũy: <b>${formatCount(allTime.completedOrders)}</b> đơn`,
+    `• Tổng học viên toàn thời gian: <b>${formatCount(allTime.totalEnrollments)}</b> học viên`
   ]
 
   if (summary.pendingOrders > 0) {
@@ -320,21 +310,10 @@ export function formatCourseSpecificMessage(
 }
 
 /**
- * Formats course comparison across two periods (TG-04D).
+ * Formats course comparison across two periods (TG-04D, Telegram HTML).
  */
-export function formatCourseComparisonMessage(
-  teacherName: string,
-  data: CourseComparisonAnalytics
-): string {
-  const {
-    course,
-    metric,
-    primaryPeriod,
-    comparisonPeriod,
-    calculation,
-    isPartialMonth,
-    partialMonthDisclaimer
-  } = data
+export function formatCourseComparisonMessage(teacherName: string, data: CourseComparisonAnalytics): string {
+  const { course, metric, primaryPeriod, comparisonPeriod, calculation, isPartialMonth, partialMonthDisclaimer } = data
 
   let metricName = 'Doanh thu thực nhận'
   let primaryFormatted = formatVND(primaryPeriod.revenue)
@@ -370,59 +349,54 @@ export function formatCourseComparisonMessage(
   }
 
   const lines = [
-    '📊 *SO SÁNH HIỆU QUẢ KHÓA HỌC*',
-    `👨‍🏫 Giảng viên: *${escapeMarkdown(teacherName)}*`,
+    '📊 <b>SO SÁNH HIỆU QUẢ KHÓA HỌC</b>',
+    `👨‍🏫 Giảng viên: <b>${escapeTelegramHtml(teacherName)}</b>`,
     '',
-    `📚 Khóa học: *${escapeMarkdown(course.title)}*`,
-    `🎯 Chỉ số: *${escapeMarkdown(metricName)}*`,
+    `📚 Khóa học: <b>${escapeTelegramHtml(course.title)}</b>`,
+    `🎯 Chỉ số: <b>${escapeTelegramHtml(metricName)}</b>`,
     '',
-    `• ${escapeMarkdown(primaryPeriod.label)}: *${primaryFormatted}*`,
-    `• ${escapeMarkdown(comparisonPeriod.label)}: *${prevFormatted}*`,
-    `• Biến động: ${trendIcon} *${escapeMarkdown(trendText)}*`
+    `• ${escapeTelegramHtml(primaryPeriod.label)}: <b>${escapeTelegramHtml(primaryFormatted)}</b>`,
+    `• ${escapeTelegramHtml(comparisonPeriod.label)}: <b>${escapeTelegramHtml(prevFormatted)}</b>`,
+    `• Biến động: ${trendIcon} <b>${escapeTelegramHtml(trendText)}</b>`
   ]
 
   if (isPartialMonth && partialMonthDisclaimer) {
-    lines.push('', escapeMarkdown(partialMonthDisclaimer))
+    lines.push('', escapeTelegramHtml(partialMonthDisclaimer))
   }
 
   return lines.join('\n')
 }
 
 /**
- * Formats course not found advisory response.
+ * Formats course not found advisory response (Telegram HTML).
  */
-export function formatCourseNotFoundMessage(
-  searchTerm: string
-): string {
+export function formatCourseNotFoundMessage(searchTerm: string): string {
   return [
-    '📚 *KHÔNG TÌM THẤY KHÓA HỌC*',
+    '📚 <b>KHÔNG TÌM THẤY KHÓA HỌC</b>',
     '',
-    `Không tìm thấy khóa học nào phù hợp với từ khóa "${escapeMarkdown(searchTerm)}" trong danh mục giảng dạy của bạn.`,
+    `Không tìm thấy khóa học nào phù hợp với từ khóa "${escapeTelegramHtml(searchTerm)}" trong danh mục giảng dạy của bạn.`,
     '',
-    '💡 *Gợi ý:*',
+    '💡 <b>Gợi ý:</b>',
     '• Kiểm tra lại tên khóa học hoặc từ khóa tìm kiếm.',
-    '• Gõ /courses để xem toàn bộ danh mục khóa học của bạn.'
+    '• Gõ <code>/courses</code> để xem toàn bộ danh mục khóa học của bạn.'
   ].join('\n')
 }
 
 /**
- * Formats ambiguous course candidates advisory response.
+ * Formats ambiguous course candidates advisory response (Telegram HTML).
  */
-export function formatCourseAmbiguousMessage(
-  searchTerm: string,
-  candidates: ResolvedCourseEntity[]
-): string {
+export function formatCourseAmbiguousMessage(searchTerm: string, candidates: ResolvedCourseEntity[]): string {
   const candidateList = candidates
-    .map((c, i) => `${i + 1}. *${escapeMarkdown(c.title)}* (Giá bán: ${formatVND(c.price)})`)
+    .map((c, i) => `${i + 1}. <b>${escapeTelegramHtml(c.title)}</b> (Giá bán: ${formatVND(c.price)})`)
     .join('\n')
 
   return [
-    '📚 *TÌM THẤY NHIỀU KHÓA HỌC PHÙ HỢP*',
+    '📚 <b>TÌM THẤY NHIỀU KHÓA HỌC PHÙ HỢP</b>',
     '',
-    `Hệ thống tìm thấy ${candidates.length} khóa học có tên tương tự "${escapeMarkdown(searchTerm)}":`,
+    `Hệ thống tìm thấy ${candidates.length} khóa học có tên tương tự "${escapeTelegramHtml(searchTerm)}":`,
     '',
     candidateList,
     '',
-    '👉 *Vui lòng ghi rõ hơn tên khóa học bạn cần xem thống kê.*'
+    '👉 <b>Vui lòng ghi rõ hơn tên khóa học bạn cần xem thống kê.</b>'
   ].join('\n')
 }

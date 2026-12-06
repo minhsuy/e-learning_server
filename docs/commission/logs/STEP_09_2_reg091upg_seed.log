@@ -1,0 +1,4 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[SAFETY] Verified isolated upgrade DB via SELECT current_database(): tmdemy_step091_upg_494b28d3df48
+PASS [UPGRADE] Seeded 17-migration baseline fixture (tablesSha256=c9c27bfff120ae74..., analyticsSha256=8be5ccb544bf100f...)

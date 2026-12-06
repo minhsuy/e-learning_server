@@ -1,0 +1,55 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🛠️  run anywhere with `dotenvx run -- yourcommand`
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+=====================================================
+PHASE 6: ORDER PURCHASE ELIGIBILITY VERIFICATION
+Testing isDestroyed and status === PENDING constraints
+=====================================================
+
+Initial DB State: orders=3, coupons=0, coupon_courses=0, enrollments=0
+
+--- A. DESTROYED COURSE TESTS ---
+  ✓ PASS: Test 1: isDestroyed=true, price>0 -> Order rejected with 400
+  ✓ PASS: Test 1: Zero new orders created in DB
+  ✓ PASS: Test 1: Zero new enrollments created in DB
+  ✓ PASS: Test 2: isDestroyed=true, price=0 -> Order rejected with 400
+  ✓ PASS: Test 2: Zero new orders created in DB
+  ✓ PASS: Test 2: Zero auto-enrollment performed
+  ✓ PASS: Test 3: isDestroyed=true, 100% coupon -> Order rejected with 400
+  ✓ PASS: Test 3: Coupon usage count unchanged
+
+--- B. PENDING COURSE TESTS ---
+  ✓ PASS: Test 4: status=PENDING, price>0 -> Order rejected with 400
+  ✓ PASS: Test 4: Zero new orders created in DB
+  ✓ PASS: Test 5: status=PENDING, price=0 -> Order rejected with 400
+  ✓ PASS: Test 5: Zero new enrollments created in DB
+  ✓ PASS: Test 6: status=PENDING, 100% coupon -> Order rejected with 400
+  ✓ PASS: Test 6: Coupon usage count unchanged
+
+--- C. ELIGIBLE COURSE TESTS ---
+  ✓ PASS: Test 7: Eligible paid course creates PENDING order successfully
+  ✓ PASS: Test 8: Eligible free course automatically completes order (COMPLETED)
+  ✓ PASS: Test 8: Enrollment record created for free order
+  ✓ PASS: Test 8: Course.sold incremented by exactly 1
+  ✓ PASS: Test 9: 100% coupon discount on eligible course results in COMPLETED order
+  ✓ PASS: Test 9: Enrollment record created for 100% coupon order
+  ✓ PASS: Test 9: Course.sold incremented by exactly 1
+  ✓ PASS: Test 9: Coupon.used incremented by exactly 1
+
+--- D. REGRESSION TESTS ---
+  ✓ PASS: Regression: Duplicate completed order check remains active
+  ✓ PASS: Regression: Self-purchase check remains active
+  ✓ PASS: Regression: Teacher forbidden on orphan order (403)
+
+--- CLEANING UP FIXTURES ---
+Final DB State: orders=3, coupons=0, coupon_courses=0, enrollments=0
+  ✓ PASS: Database Safety: orders count preserved (initial: 3, final: 3)
+  ✓ PASS: Database Safety: coupons count preserved (initial: 0, final: 0)
+  ✓ PASS: Database Safety: coupon_courses count preserved (initial: 0, final: 0)
+  ✓ PASS: Database Safety: enrollments count preserved (initial: 0, final: 0)
+
+=====================================================
+TOTAL ELIGIBILITY TESTS: 29
+PASSED: 29
+FAILED: 0
+=====================================================
+

@@ -1,4 +1,4 @@
-import { CourseStatus, ECouponType, EOrderStatus } from '@prisma/client'
+import { CourseStatus, ECouponType, EOrderStatus, Order } from '@prisma/client'
 import { ENotificationType, UserRole } from '~/types/enum'
 import { prisma } from '~/config/prisma'
 import {
@@ -7,23 +7,15 @@ import {
   countMyOrders,
   countOrdersWithFilter,
   createOrder,
-  deleteOrderById,
   findMyOrders,
   findOrderById,
+  findOrderDetailWithPaymentRepo,
   findOrdersWithFilter,
-  updateOrderStatus,
-  updateOrderStatusWithDetails
+  transitionPendingManualOrder,
+  OrderDetailPayload
 } from '~/repositories/order.repository'
-import {
-  decrementCouponUsed,
-  findCouponWithCoursesByCode,
-  incrementCouponUsed
-} from '~/repositories/coupon.repository'
-import {
-  findCourseById,
-  findCoursesWithPagination,
-  incrementCourseSoldCount
-} from '~/repositories/course.repository'
+import { findCouponWithCoursesByCode, incrementCouponUsed } from '~/repositories/coupon.repository'
+import { findCourseById, incrementCourseSoldCount } from '~/repositories/course.repository'
 
 /**
  * Map status string to Prisma EOrderStatus enum
@@ -35,46 +27,52 @@ export const toPrismaOrderStatus = (status?: string): EOrderStatus => {
   if (upper === 'REJECTED') return EOrderStatus.REJECTED
   return EOrderStatus.PENDING
 }
-import {
-  deleteEnrollment,
-  upsertEnrollment
-} from '~/repositories/enrollment.repository'
+import { upsertEnrollment } from '~/repositories/enrollment.repository'
 import { isValidUUID, withCompatId } from '~/utils/uuid'
+import { calculateCheckoutMonetaryBreakdown } from '~/utils/checkoutMoney'
+import { CommissionValidationError } from '~/models/commission.model'
+import { pushNotificationService, dispatchOrderCompletionAfterCommit } from './notification.service'
 import { ServiceResponse } from '~/types/type'
-import { pushNotificationService } from './notification.service'
-import {
-  findCourseGroupConversation,
-  createConversationWithParticipants
-} from '~/repositories/conversation.repository'
+import { findCourseGroupConversation, createConversationWithParticipants } from '~/repositories/conversation.repository'
 import { addParticipant } from '~/repositories/conversationParticipant.repository'
+import { findPaymentOrderById, lockPaymentKey } from '~/repositories/payment.repository'
+import { runPaymentTransaction, fulfillPaymentEnrollment } from './payment.service'
+import { findPaymentBuyer } from '~/repositories/payment.repository'
+import { orderBaseSchema, orderListQuerySchema, updateOrderStatusInputSchema } from '~/models/order.model'
 
+// Separate explicit opt-in; existing HTTP order creation continues using the manual path.
+export { createSepayOrderService } from './sepayOrder.service'
 
 /**
  * Format order entity for API response, converting Decimal types to Numbers
  * and adding MongoDB backward-compatible `_id` aliases.
  * Safely handles orphan orders where `course` is null.
  */
-const formatOrderResponse = (order: any) => {
+const formatOrderResponse = (order: OrderDetailPayload | Order) => {
+  const course = 'course' in order ? order.course : null
+  const coupon = 'coupon' in order ? order.coupon : null
+  const user = 'user' in order ? order.user : null
   return {
     ...withCompatId(order),
     amount: Number(order.amount),
     discount: Number(order.discount),
     total: Number(order.total),
+    paymentMethod: orderBaseSchema.shape.paymentMethod.parse(order.paymentMethod),
     rejectedReason: order.rejectedReason ?? null,
     rejectedAt: order.rejectedAt ?? null,
-    course: order.course
+    course: course
       ? {
-          ...withCompatId(order.course),
-          price: Number(order.course.price)
+          ...withCompatId(course),
+          price: Number(course.price)
         }
       : null,
-    coupon: order.coupon
+    coupon: coupon
       ? {
-          ...withCompatId(order.coupon),
-          value: Number(order.coupon.value)
+          ...withCompatId(coupon),
+          value: Number(coupon.value)
         }
       : null,
-    user: order.user ? withCompatId(order.user) : null
+    user: user ? withCompatId(user) : null
   }
 }
 
@@ -139,8 +137,7 @@ export const createOrderService = async (params: {
     }
   }
 
-  // 5. Coupon calculation
-  let discount = 0
+  // 5. Coupon validation & shared exact whole-VND monetary breakdown
   let couponRecord: any = null
 
   if (couponCode && couponCode.trim()) {
@@ -166,30 +163,40 @@ export const createOrderService = async (params: {
       }
     }
 
-    const coursePrice = Number(course.price)
-    const couponValue = Number(coupon.value)
-
-    if (coupon.type === ECouponType.PERCENTAGE) {
-      discount = (coursePrice * couponValue) / 100
-    } else {
-      discount = couponValue
-    }
     couponRecord = coupon
   }
 
-  const coursePrice = Number(course.price)
-  const total = Math.max(coursePrice - discount, 0)
-  const status = total === 0 ? EOrderStatus.COMPLETED : EOrderStatus.PENDING
+  let breakdown
+  try {
+    breakdown = calculateCheckoutMonetaryBreakdown({
+      coursePrice: course.price,
+      coupon: couponRecord ? { type: couponRecord.type, value: couponRecord.value } : null,
+      allowLegacyFractionalCoursePrice: true
+    })
+  } catch (err: unknown) {
+    if (err instanceof CommissionValidationError) {
+      return { success: false, statusCode: 400, message: err.message }
+    }
+    throw err
+  }
+
+  const status = breakdown.finalTotal.isZero() ? EOrderStatus.COMPLETED : EOrderStatus.PENDING
   const orderCode = `DH-${Date.now().toString().slice(6)}`
 
   // 6. Execute PostgreSQL transaction
-  const order = await prisma.$transaction(async (tx) => {
+  const creation = await runPaymentTransaction(async (tx) => {
+    await lockPaymentKey(`purchase:${userId}:${courseId}`, tx)
+    // Repeat eligibility after taking the same lock as explicit SePay creation.
+    const completed = await checkExistingCompletedOrder(userId, courseId, tx)
+    if (completed) return { duplicate: 'completed' as const, order: completed }
+    const pending = await checkExistingPendingOrder(userId, courseId, tx)
+    if (pending) return { duplicate: 'pending' as const, order: pending }
     const newOrder = await createOrder(
       {
         code: orderCode,
-        amount: coursePrice,
-        discount,
-        total,
+        amount: breakdown.grossAmount,
+        discount: breakdown.discountAmount,
+        total: breakdown.finalTotal,
         couponId: couponRecord?.id ?? null,
         courseId,
         userId,
@@ -207,11 +214,20 @@ export const createOrderService = async (params: {
       }
     }
 
-    return newOrder
+    return { duplicate: null, order: newOrder }
   })
-
-
-
+  if (creation.duplicate) {
+    return {
+      success: false,
+      statusCode: 400,
+      message:
+        creation.duplicate === 'completed'
+          ? 'You already enrolled in this course'
+          : 'You already have a pending order for this course',
+      ...(creation.duplicate === 'pending' && { data: formatOrderResponse(creation.order) })
+    }
+  }
+  const order = creation.order
   // 8. Push notification to course author
   try {
     await pushNotificationService({
@@ -251,6 +267,8 @@ export const getMyOrdersService = async ({
     return { success: false, statusCode: 401, message: 'Invalid user' }
   }
 
+  const query = orderListQuerySchema.safeParse({ page, limit, status })
+  if (!query.success) return { success: false, statusCode: 400, message: 'Invalid order filters' }
   const orderStatus = status ? toPrismaOrderStatus(status) : undefined
 
   const [orders, total] = await Promise.all([
@@ -283,7 +301,7 @@ export const getMyOrdersService = async ({
 
 /**
  * Update order status (for Teacher or Admin).
- * Preserves legacy MongoDB hard-delete behavior when status is REJECTED per Owner approval.
+ * Keeps financial history immutable and processes manual transitions atomically.
  */
 export const updateOrderStatusService = async (params: {
   id?: string
@@ -296,285 +314,239 @@ export const updateOrderStatusService = async (params: {
   role: string
 }): Promise<ServiceResponse> => {
   const orderId = params.id || params.orderId || ''
-  const rawStatus = params.status || params.payload?.status || ''
-  const rejectionReason =
-    params.rejectedReason ||
-    params.reason ||
-    params.payload?.rejectedReason ||
-    params.payload?.reason ||
-    null
-  const { userId, role } = params
-  const isAdmin = String(role).toLowerCase() === 'admin'
-
-  if (!isValidUUID(orderId)) {
-    return { success: false, statusCode: 400, message: 'Invalid Order ID' }
-  }
-
-  const targetStatus = toPrismaOrderStatus(rawStatus as string)
-
-  const order = await findOrderById(orderId)
-  if (!order) {
-    return { success: false, statusCode: 404, message: 'Order not found' }
-  }
-
-  // ==========================================
-  // Defensive guard for historical orphan orders (course is null)
-  // Non-admin callers (Teachers) cannot own an orphan order
-  // ==========================================
-  if (!order.course || !order.courseId) {
-    if (!isAdmin) {
-      return {
-        success: false,
-        statusCode: 403,
-        message: 'You are not the owner of this course or the course no longer exists'
-      }
-    }
-
-    // Idempotency guard for orphan orders
-    if (order.status === targetStatus) {
-      return {
-        success: true,
-        message: `Order status is already ${targetStatus}`,
-        data: formatOrderResponse(order)
-      }
-    }
-
-    if (targetStatus === EOrderStatus.COMPLETED) {
-      return {
-        success: false,
-        statusCode: 400,
-        message: 'Cannot mark order as completed because its course no longer exists'
-      }
-    }
-
-    if (targetStatus === EOrderStatus.REJECTED && order.status === EOrderStatus.COMPLETED) {
-      return {
-        success: false,
-        statusCode: 400,
-        message: 'Cannot rollback or reject a completed order whose course no longer exists'
-      }
-    }
-
-    if (targetStatus === EOrderStatus.REJECTED) {
-      const updated = await prisma.$transaction(async (tx) => {
-        if (order.couponId) {
-          await decrementCouponUsed(order.couponId, 1, tx)
-        }
-        return updateOrderStatusWithDetails(
-          orderId,
-          {
-            status: EOrderStatus.REJECTED,
-            rejectedReason: rejectionReason,
-            rejectedAt: new Date()
-          },
-          tx
-        )
-      })
-
-      return {
-        success: true,
-        message: 'Orphan pending order rejected successfully!',
-        data: formatOrderResponse(updated)
-      }
-    }
-
-    const updated = await updateOrderStatus(orderId, targetStatus)
-    return {
-      success: true,
-      message: `Order updated to ${targetStatus}`,
-      data: formatOrderResponse(updated)
-    }
-  }
-
-  // ==========================================
-  // Normal order verification & Ownership check
-  // Non-admin callers (Teachers) MUST be the author of the course
-  // ==========================================
-  const course = await findCourseById(order.courseId)
-  if (!isAdmin) {
-    if (!course || course.authorId !== userId) {
+  const parsed = updateOrderStatusInputSchema.safeParse({
+    orderId,
+    status: params.status || params.payload?.status,
+    rejectedReason: params.rejectedReason || params.reason || params.payload?.rejectedReason || params.payload?.reason
+  })
+  if (!parsed.success) return { success: false, statusCode: 400, message: 'Invalid order transition input' }
+  if (!isValidUUID(params.userId)) return { success: false, statusCode: 401, message: 'Invalid user' }
+  const targetStatus = toPrismaOrderStatus(parsed.data.status)
+  const result = await runPaymentTransaction(async (tx) => {
+    const actor = await findPaymentBuyer(params.userId, tx)
+    if (
+      !actor ||
+      actor.status !== 'ACTIVE' ||
+      !['ADMIN', 'TEACHER'].includes(actor.role) ||
+      actor.role.toLowerCase() !== params.role.toLowerCase()
+    )
+      return { success: false, statusCode: 403, message: 'Active commerce manager required' }
+    const initial = await findOrderById(orderId, tx)
+    if (!initial) return { success: false, statusCode: 404, message: 'Order not found' }
+    await lockPaymentKey(initial.courseId ? `purchase:${initial.userId}:${initial.courseId}` : `order:${orderId}`, tx)
+    const order = await findOrderById(orderId, tx)
+    if (!order) return { success: false, statusCode: 404, message: 'Order not found' }
+    const course = order.courseId ? await findCourseById(order.courseId, tx) : null
+    if (actor.role !== 'ADMIN' && (!course || course.authorId !== actor.id))
       return { success: false, statusCode: 403, message: 'You are not the owner of this course' }
+    if (order.paymentMethod === 'SEPAY_BANK_TRANSFER')
+      return { success: false, statusCode: 400, message: 'SePay orders require payment processing or reconciliation' }
+    if (order.status === targetStatus)
+      return { success: true, message: `Order status is already ${targetStatus}`, data: formatOrderResponse(order) }
+    if (order.status !== 'PENDING' || targetStatus === 'PENDING' || order.paymentMethod === 'FREE')
+      return {
+        success: false,
+        statusCode: 409,
+        message: 'Completed or rejected orders cannot be reopened or financially reversed'
+      }
+    if (targetStatus === 'COMPLETED') {
+      if (!course || !order.courseId)
+        return {
+          success: false,
+          statusCode: 400,
+          message: 'Cannot mark order as completed because its course no longer exists'
+        }
+      if (course.isDestroyed || course.status !== 'APPROVED')
+        return { success: false, statusCode: 409, message: 'Course unavailable for fulfillment' }
+      const existing = await checkExistingCompletedOrder(order.userId, order.courseId, tx)
+      if (existing)
+        return {
+          success: false,
+          statusCode: 409,
+          message: 'A completed purchase already exists; contact support about access'
+        }
     }
-  }
-
-  // Idempotency guard: prevent duplicate processing and duplicate notifications if order is already in target status
-  // Placed AFTER ownership verification so unauthorized callers cannot inspect order status or bypass authorization
-  if (order.status === targetStatus) {
+    const changed = await transitionPendingManualOrder(
+      order.id,
+      targetStatus,
+      parsed.data.rejectedReason ?? null,
+      new Date(),
+      tx
+    )
+    if (changed.count !== 1)
+      return {
+        success: false,
+        statusCode: 409,
+        message: 'Order state changed or verified payment requires reconciliation'
+      }
+    if (targetStatus === 'COMPLETED') {
+      if (order.couponId) await incrementCouponUsed(order.couponId, 1, tx)
+      const paymentOrder = await findPaymentOrderById(order.id, tx)
+      if (!paymentOrder) throw new Error('Order unavailable during fulfillment')
+      // Reuse durable fulfillment, not a second payment settlement implementation.
+      await fulfillPaymentEnrollment(paymentOrder, tx)
+    }
+    const updated = await findOrderById(order.id, tx)
+    if (!updated) throw new Error('Order unavailable after transition')
     return {
       success: true,
-      message: `Order status is already ${targetStatus}`,
-      data: formatOrderResponse(order)
+      message: targetStatus === 'COMPLETED' ? 'Order completed successfully!' : 'Order rejected successfully!',
+      data: formatOrderResponse(updated),
+      notificationOrderId: targetStatus === 'COMPLETED' ? order.id : null,
+      receiverId: order.userId
     }
+  })
+  if ('notificationOrderId' in result) {
+    const { notificationOrderId, receiverId, ...response } = result
+    if (notificationOrderId) await dispatchOrderCompletionAfterCommit(notificationOrderId, receiverId)
+    return response
   }
-
-  // ==========================================
-  // Handle REJECTED (Preserve Order record in DB per BE-F9.11-006)
-  // ==========================================
-  if (targetStatus === EOrderStatus.REJECTED) {
-    const updated = await prisma.$transaction(async (tx) => {
-      if (order.status === EOrderStatus.COMPLETED) {
-        // Rollback sold count and enrollment on PostgreSQL
-        if (order.courseId) {
-          await incrementCourseSoldCount(order.courseId, -1, tx)
-          await deleteEnrollment(order.userId, order.courseId, tx)
-        }
-        if (order.couponId) {
-          await decrementCouponUsed(order.couponId, 1, tx)
-        }
-      }
-      return updateOrderStatusWithDetails(
-        orderId,
-        {
-          status: EOrderStatus.REJECTED,
-          rejectedReason: rejectionReason,
-          rejectedAt: new Date()
-        },
-        tx
-      )
-    })
-
-    return {
-      success: true,
-      message: 'Order rejected successfully!',
-      data: formatOrderResponse(updated)
-    }
-  }
-
-  // ==========================================
-  // Handle COMPLETED
-  // ==========================================
-  if (targetStatus === EOrderStatus.COMPLETED) {
-    const updated = await prisma.$transaction(async (tx) => {
-      // 1. Increment sold count
-      await incrementCourseSoldCount(order.courseId!, 1, tx)
-
-      // 2. Upsert enrollment
-      await upsertEnrollment(order.userId, order.courseId!, { progress: 0, status: 'ACTIVE' as any }, tx)
-
-      // 3. Increment coupon usage if used
-      if (order.couponId) {
-        await incrementCouponUsed(order.couponId, 1, tx)
-      }
-
-      // 4. Update status to COMPLETED
-      return updateOrderStatus(orderId, EOrderStatus.COMPLETED, tx)
-    })
-
-
-
-    // 6. Join or create group conversation in PostgreSQL (Phase 9 Chat Migration)
-    try {
-      const courseConversation = await findCourseGroupConversation(order.courseId)
-
-      if (courseConversation) {
-        await addParticipant(courseConversation.id, order.userId)
-      } else {
-        const participants = [order.userId]
-        if (course?.authorId) {
-          participants.push(course.authorId)
-        }
-        await createConversationWithParticipants(
-          {
-            courseId: order.courseId,
-            name: `Q&A - ${course?.title || 'Course'}`,
-            isGroup: true
-          },
-          participants
-        )
-      }
-    } catch (err) {
-      console.error('[Conversation Integration Error in updateOrderStatusService]:', err)
-    }
-
-    // 7. Push notification to student
-    try {
-      await pushNotificationService({
-        senderId: null,
-        receiverId: order.userId,
-        type: ENotificationType.ORDER,
-        message: `Đơn hàng "${order.code}" của bạn đã được hoàn tất !`,
-        relatedId: order.id
-      })
-    } catch (err) {
-      console.error('[Notification Error in updateOrderStatusService]:', err)
-    }
-
-    return {
-      success: true,
-      message: 'Order completed successfully!',
-      data: formatOrderResponse(updated)
-    }
-  }
-
-  // Other status transitions
-  const updated = await updateOrderStatus(orderId, targetStatus)
-  return {
-    success: true,
-    message: `Order updated to ${targetStatus}`,
-    data: formatOrderResponse(updated)
-  }
+  return result
 }
 
 /**
  * Get orders list for Admin or Teacher with search, filter, and pagination.
  */
-export const getOrdersService = async ({
-  page = 1,
-  limit = 10,
-  search,
-  status,
-  sortBy = 'createdAt',
-  userId,
-  role
-}: {
+export const getOrdersService = async (params: {
+  userId: string
+  role: string
   page?: number
   limit?: number
   search?: string
   status?: string
   sortBy?: string
+  sortOrder?: string
+  paymentMethod?: string
+  courseId?: string
+  createdFrom?: string
+  createdTo?: string
+  paidFrom?: string
+  paidTo?: string
+}): Promise<ServiceResponse> => {
+  const parsed = orderListQuerySchema.safeParse(params)
+  if (!parsed.success) return { success: false, statusCode: 400, message: 'Invalid order filters' }
+  if (!isValidUUID(params.userId)) return { success: false, statusCode: 401, message: 'Invalid user' }
+  return runPaymentTransaction(async (tx) => {
+    const actor = await findPaymentBuyer(params.userId, tx)
+    if (
+      !actor ||
+      actor.status !== 'ACTIVE' ||
+      !['ADMIN', 'TEACHER'].includes(actor.role) ||
+      actor.role.toLowerCase() !== params.role.toLowerCase()
+    )
+      return { success: false, statusCode: 403, message: 'Active commerce manager required' }
+    const filters = { ...parsed.data, ...(actor.role === 'TEACHER' && { teacherId: actor.id }) }
+    const [orders, total] = await Promise.all([findOrdersWithFilter(filters, tx), countOrdersWithFilter(filters, tx)])
+    return {
+      success: true,
+      message: 'Fetched orders successfully!',
+      data: {
+        orders: orders.map(formatOrderResponse),
+        pagination: {
+          page: parsed.data.page,
+          limit: parsed.data.limit,
+          total,
+          totalPages: Math.ceil(total / parsed.data.limit) || 1
+        }
+      }
+    }
+  })
+}
+
+/**
+ * Get single order details with payment audit metadata and role-based scoping.
+ * ADMIN: Can view any order, including provider reference codes.
+ * TEACHER: Can view only orders for courses they author; reference codes stripped.
+ * USER (Student): Can view only their own orders; reference codes stripped.
+ */
+export const getOrderByIdService = async (params: {
+  orderId: string
   userId: string
   role: string
 }): Promise<ServiceResponse> => {
-  let teacherCourseIds: string[] | undefined
+  const { orderId, userId, role } = params
 
-  const isTeacher = String(role).toLowerCase() === 'teacher'
-  if (isTeacher) {
-    const teacherCourses = await findCoursesWithPagination({
-      authorId: userId,
-      limit: 1000
-    })
-    teacherCourseIds = teacherCourses.courses.map((c: any) => c.id)
+  if (!isValidUUID(orderId)) {
+    return { success: false, statusCode: 400, message: 'Invalid Order ID' }
+  }
+  if (!isValidUUID(userId)) {
+    return { success: false, statusCode: 401, message: 'Invalid user credentials' }
   }
 
-  const orderStatus = status ? toPrismaOrderStatus(status) : undefined
+  // Verify persisted ACTIVE user and matching role in PostgreSQL (prevents forged JWT role or inactive actor access)
+  const actor = await findPaymentBuyer(userId, prisma)
+  if (!actor || actor.status !== 'ACTIVE' || actor.role.toLowerCase() !== (role || '').toLowerCase()) {
+    return { success: false, statusCode: 403, message: 'Forbidden: Active account with valid role required' }
+  }
 
-  const [orders, total] = await Promise.all([
-    findOrdersWithFilter({
-      page: Number(page),
-      limit: Number(limit),
-      search: search ? String(search).trim() : undefined,
-      status: orderStatus,
-      sortBy: sortBy as any,
-      teacherCourseIds
-    }),
-    countOrdersWithFilter({
-      search: search ? String(search).trim() : undefined,
-      status: orderStatus,
-      teacherCourseIds
-    })
-  ])
+  const order = await findOrderDetailWithPaymentRepo(orderId)
+  if (!order) {
+    return { success: false, statusCode: 404, message: 'Order not found' }
+  }
+
+  const normalizedRole = actor.role.toUpperCase()
+
+  // Authorization check
+  if (normalizedRole === 'ADMIN') {
+    // Admin has access to all orders
+  } else if (normalizedRole === 'TEACHER') {
+    // Teacher can only view orders for courses they authored
+    if (!order.course || order.course.authorId !== userId) {
+      return {
+        success: false,
+        statusCode: 403,
+        message: 'Forbidden: You can only view orders for your own courses'
+      }
+    }
+  } else {
+    // Regular user / student can only view their own orders
+    if (order.userId !== userId) {
+      return {
+        success: false,
+        statusCode: 403,
+        message: 'Forbidden: You can only view your own orders'
+      }
+    }
+  }
+
+  // Derive payment summary
+  const successfulTx = order.paymentTransactions.find((tx) => tx.status === 'SUCCESS')
+  const totalTransferred = order.paymentTransactions
+    .filter((tx) => tx.status === 'SUCCESS')
+    .reduce((sum, tx) => sum + Number(tx.transferAmount), 0)
+
+  const paymentSummary = {
+    paymentMethod: orderBaseSchema.shape.paymentMethod.parse(order.paymentMethod),
+    paymentCode: order.paymentCode,
+    paidAt: order.paidAt,
+    expiresAt: order.expiresAt,
+    isPaid: order.status === EOrderStatus.COMPLETED && Boolean(order.paidAt || successfulTx),
+    transactionCount: order.paymentTransactions.length,
+    totalTransferred
+  }
+
+  // Sanitize transactions (referenceCode for ADMIN only; never expose rawPayload or bank secrets)
+  const sanitizedTransactions = order.paymentTransactions.map((tx) => ({
+    id: tx.id,
+    provider: tx.provider,
+    gateway: tx.gateway,
+    transactionDate: tx.transactionDate,
+    transferType: tx.transferType,
+    transferAmount: Number(tx.transferAmount),
+    paymentCode: tx.paymentCode,
+    status: tx.status,
+    createdAt: tx.createdAt,
+    processedAt: tx.processedAt,
+    ...(normalizedRole === 'ADMIN' && tx.referenceCode ? { referenceCode: tx.referenceCode } : {})
+  }))
 
   return {
     success: true,
-    message: 'Fetched orders successfully!',
+    message: 'Fetched order details successfully!',
     data: {
-      orders: orders.map(formatOrderResponse),
-      pagination: {
-        page: Number(page),
-        limit: Number(limit),
-        total,
-        totalPages: Math.ceil(total / Number(limit)) || 1
-      }
+      order: formatOrderResponse(order),
+      paymentSummary,
+      transactions: sanitizedTransactions
     }
   }
 }

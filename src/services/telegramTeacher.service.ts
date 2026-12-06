@@ -46,13 +46,76 @@ export function maskEmail(email: string): string {
   return `${local[0]}***${local[local.length - 1]}@${domain}`
 }
 
+const mapAccountToDTO = (account: {
+  id: string
+  userId: string
+  telegramUserId: bigint
+  telegramChatId: bigint
+  telegramUsername: string | null
+  telegramFirstName: string | null
+  linkedAt: Date
+  updatedAt: Date
+}): TelegramAccountDTO => ({
+  id: account.id,
+  userId: account.userId,
+  telegramUserId: account.telegramUserId.toString(),
+  telegramChatId: account.telegramChatId.toString(),
+  telegramUsername: account.telegramUsername,
+  telegramFirstName: account.telegramFirstName,
+  linkedAt: account.linkedAt,
+  updatedAt: account.updatedAt
+})
+
+const issueTelegramLinkTokenForUser = async (
+  userId: string,
+  alreadyLinkedMessage: string
+): Promise<ServiceResponse<TelegramLinkTokenResponse>> => {
+  const existingAccount = await findTelegramAccountByUserId(userId)
+  if (existingAccount) {
+    return {
+      success: false,
+      statusCode: 409,
+      message: alreadyLinkedMessage
+    }
+  }
+
+  await invalidateActiveTokensByUserId(userId)
+
+  const rawToken = crypto.randomBytes(32).toString('hex')
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex')
+
+  const expiresInMinutes = 15
+  const expiresAt = new Date(Date.now() + expiresInMinutes * 60 * 1000)
+
+  await createTelegramLinkToken({
+    userId,
+    tokenHash,
+    expiresAt
+  })
+
+  const botInstance = getTelegramBotInstance()
+  const botUsername = botInstance?.botInfo?.username || process.env.TELEGRAM_BOT_USERNAME?.trim() || 'TMdemyTeacherBot'
+
+  const deepLink = `https://t.me/${botUsername}?start=link_${rawToken}`
+
+  return {
+    success: true,
+    statusCode: 201,
+    data: {
+      token: rawToken,
+      deepLink,
+      expiresAt: expiresAt.toISOString(),
+      expiresInMinutes
+    }
+  }
+}
+
 /**
  * Generates a one-time cryptographic linking token and Telegram deep link for an authenticated teacher.
  */
 export const generateTeacherLinkTokenService = async (
   userId: string
 ): Promise<ServiceResponse<TelegramLinkTokenResponse>> => {
-  // 1. Verify user existence and active teacher role
   const user = await findUserById(userId)
   if (!user || user.status !== 'ACTIVE') {
     return {
@@ -71,53 +134,32 @@ export const generateTeacherLinkTokenService = async (
     }
   }
 
-  // 2. Check if already linked
-  const existingAccount = await findTelegramAccountByUserId(userId)
-  if (existingAccount) {
+  return issueTelegramLinkTokenForUser(
+    userId,
+    'Tài khoản Giảng viên đã được liên kết với một tài khoản Telegram. Vui lòng hủy liên kết trước khi tạo mã mới.'
+  )
+}
+
+/**
+ * Generates a one-time cryptographic linking token and Telegram deep link for an authenticated ACTIVE ADMIN.
+ */
+export const generateAdminLinkTokenService = async (
+  userId: string
+): Promise<ServiceResponse<TelegramLinkTokenResponse>> => {
+  const user = await findUserById(userId)
+  const role = (user?.role || '').toLowerCase()
+  if (!user || user.status !== 'ACTIVE' || role !== 'admin') {
     return {
       success: false,
-      statusCode: 409,
-      message: 'Tài khoản Giảng viên đã được liên kết với một tài khoản Telegram. Vui lòng hủy liên kết trước khi tạo mã mới.'
+      statusCode: 403,
+      message: 'FORBIDDEN - Active ADMIN account is required to link Telegram'
     }
   }
 
-  // 3. Invalidate previous active unconsumed tokens for this teacher
-  await invalidateActiveTokensByUserId(userId)
-
-  // 4. Generate 256-bit cryptographically secure token (64 hex chars)
-  const rawToken = crypto.randomBytes(32).toString('hex')
-  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex')
-
-  // 5. Expiration: strictly 15 minutes
-  const expiresInMinutes = 15
-  const expiresAt = new Date(Date.now() + expiresInMinutes * 60 * 1000)
-
-  // 6. Persist token hash in database
-  await createTelegramLinkToken({
+  return issueTelegramLinkTokenForUser(
     userId,
-    tokenHash,
-    expiresAt
-  })
-
-  // 7. Resolve Telegram Bot username for deep link
-  const botInstance = getTelegramBotInstance()
-  const botUsername =
-    botInstance?.botInfo?.username ||
-    process.env.TELEGRAM_BOT_USERNAME?.trim() ||
-    'TMdemyTeacherBot'
-
-  const deepLink = `https://t.me/${botUsername}?start=link_${rawToken}`
-
-  return {
-    success: true,
-    statusCode: 201,
-    data: {
-      token: rawToken,
-      deepLink,
-      expiresAt: expiresAt.toISOString(),
-      expiresInMinutes
-    }
-  }
+    'Tài khoản Quản trị viên đã được liên kết với một tài khoản Telegram. Vui lòng hủy liên kết trước khi tạo mã mới.'
+  )
 }
 
 /**
@@ -139,15 +181,42 @@ export const getTeacherTelegramStatusService = async (
     }
   }
 
-  const accountDTO: TelegramAccountDTO = {
-    id: account.id,
-    userId: account.userId,
-    telegramUserId: account.telegramUserId.toString(),
-    telegramChatId: account.telegramChatId.toString(),
-    telegramUsername: account.telegramUsername,
-    telegramFirstName: account.telegramFirstName,
-    linkedAt: account.linkedAt,
-    updatedAt: account.updatedAt
+  return {
+    success: true,
+    statusCode: 200,
+    data: {
+      isLinked: true,
+      account: mapAccountToDTO(account)
+    }
+  }
+}
+
+/**
+ * Retrieves the Telegram linking status for an authenticated ACTIVE ADMIN.
+ */
+export const getAdminTelegramStatusService = async (
+  userId: string
+): Promise<ServiceResponse<TelegramLinkingStatus>> => {
+  const user = await findUserById(userId)
+  const role = (user?.role || '').toLowerCase()
+  if (!user || user.status !== 'ACTIVE' || role !== 'admin') {
+    return {
+      success: false,
+      statusCode: 403,
+      message: 'FORBIDDEN - Active ADMIN account is required to view Telegram status'
+    }
+  }
+
+  const account = await findTelegramAccountByUserId(userId)
+  if (!account) {
+    return {
+      success: true,
+      statusCode: 200,
+      data: {
+        isLinked: false,
+        account: null
+      }
+    }
   }
 
   return {
@@ -155,7 +224,7 @@ export const getTeacherTelegramStatusService = async (
     statusCode: 200,
     data: {
       isLinked: true,
-      account: accountDTO
+      account: mapAccountToDTO(account)
     }
   }
 }
@@ -163,9 +232,7 @@ export const getTeacherTelegramStatusService = async (
 /**
  * Unlinks the Telegram account for an authenticated teacher via REST API.
  */
-export const unlinkTeacherTelegramService = async (
-  userId: string
-): Promise<ServiceResponse<null>> => {
+export const unlinkTeacherTelegramService = async (userId: string): Promise<ServiceResponse<null>> => {
   const existing = await findTelegramAccountByUserId(userId)
   if (!existing) {
     return {
@@ -185,8 +252,40 @@ export const unlinkTeacherTelegramService = async (
 }
 
 /**
- * Consumes a one-time link token and atomically binds the Telegram account to the TMdemy teacher.
- * Executed when the teacher sends `/link <token>` or `/start link_<token>`.
+ * Unlinks the Telegram account for an authenticated ACTIVE ADMIN via REST API.
+ */
+export const unlinkAdminTelegramService = async (userId: string): Promise<ServiceResponse<null>> => {
+  const user = await findUserById(userId)
+  const role = (user?.role || '').toLowerCase()
+  if (!user || user.status !== 'ACTIVE' || role !== 'admin') {
+    return {
+      success: false,
+      statusCode: 403,
+      message: 'FORBIDDEN - Active ADMIN account is required to unlink Telegram'
+    }
+  }
+
+  const existing = await findTelegramAccountByUserId(userId)
+  if (!existing) {
+    return {
+      success: false,
+      statusCode: 404,
+      message: 'Tài khoản Quản trị viên chưa liên kết với tài khoản Telegram nào'
+    }
+  }
+
+  await deleteTelegramAccountByUserId(userId)
+
+  return {
+    success: true,
+    statusCode: 200,
+    message: 'Hủy liên kết tài khoản Telegram thành công'
+  }
+}
+
+/**
+ * Consumes a one-time link token and atomically binds the Telegram account to the TMdemy TEACHER or ADMIN.
+ * Executed when the user sends `/link <token>` or `/start link_<token>`.
  */
 export const consumeLinkTokenAndBindService = async (params: {
   rawToken: string
@@ -201,6 +300,12 @@ export const consumeLinkTokenAndBindService = async (params: {
     id: string
     username: string
     email: string
+  }
+  user?: {
+    id: string
+    username: string
+    email: string
+    role: string
   }
 }> => {
   const { rawToken, telegramUserId, telegramChatId, telegramUsername, telegramFirstName } = params
@@ -239,28 +344,34 @@ export const consumeLinkTokenAndBindService = async (params: {
       }
 
       const role = (user.role || '').toLowerCase()
-      if (role !== 'teacher') {
+      if (role !== 'teacher' && role !== 'admin') {
         return {
           success: false,
-          message: 'Tài khoản TMdemy này không có vai trò Giảng viên (Teacher). Chỉ Giảng viên mới được liên kết Bot thống kê.'
+          message:
+            'Tài khoản TMdemy này không có vai trò Giảng viên (Teacher) hoặc Quản trị viên (Admin). Chỉ tài khoản được cấp phép mới có thể liên kết Bot.'
         }
       }
 
-      // Check if this Telegram account is already linked to ANY teacher
+      const isAdminRole = role === 'admin'
+
+      // Check if this Telegram account is already linked to ANY TMdemy account
       const existingTelegramBinding = await findTelegramAccountByTelegramId(numericTelegramUserId, tx)
       if (existingTelegramBinding) {
+        const existingRole = (existingTelegramBinding.user?.role || '').toLowerCase()
+        const existingRoleLabel = existingRole === 'admin' ? 'Quản trị viên' : 'Giảng viên'
         return {
           success: false,
-          message: 'Tài khoản Telegram này đã được liên kết với một Giảng viên khác trên TMdemy. Vui lòng dùng lệnh /unlink để hủy liên kết cũ trước.'
+          message: `Tài khoản Telegram này đã được liên kết với một ${existingRoleLabel} khác trên TMdemy. Vui lòng dùng lệnh /unlink để hủy liên kết cũ trước.`
         }
       }
 
       // Check if this TMdemy user is already linked to ANY Telegram account
-      const existingTeacherBinding = await findTelegramAccountByUserId(user.id, tx)
-      if (existingTeacherBinding) {
+      const existingUserBinding = await findTelegramAccountByUserId(user.id, tx)
+      if (existingUserBinding) {
+        const roleLabel = isAdminRole ? 'Quản trị viên' : 'Giảng viên'
         return {
           success: false,
-          message: 'Tài khoản Giảng viên TMdemy này đã liên kết với một tài khoản Telegram khác. Vui lòng hủy liên kết trên tài khoản cũ trước.'
+          message: `Tài khoản ${roleLabel} TMdemy này đã liên kết với một tài khoản Telegram khác. Vui lòng hủy liên kết trên tài khoản cũ trước.`
         }
       }
 
@@ -279,13 +390,20 @@ export const consumeLinkTokenAndBindService = async (params: {
         tx
       )
 
+      const roleLabel = isAdminRole ? 'Quản trị viên' : 'Giảng viên'
       return {
         success: true,
-        message: 'Liên kết tài khoản Giảng viên thành công!',
+        message: `Liên kết tài khoản ${roleLabel} thành công!`,
         teacher: {
           id: user.id,
           username: user.username,
           email: user.email
+        },
+        user: {
+          id: user.id,
+          username: user.username,
+          email: user.email,
+          role: user.role
         }
       }
     })
@@ -311,7 +429,7 @@ export const unlinkFromTelegramService = async (
   if (!existing) {
     return {
       success: false,
-      message: 'Tài khoản Telegram này hiện chưa được liên kết với bất kỳ tài khoản Giảng viên TMdemy nào.'
+      message: 'Tài khoản Telegram này hiện chưa được liên kết với bất kỳ tài khoản TMdemy nào.'
     }
   }
 
@@ -324,10 +442,10 @@ export const unlinkFromTelegramService = async (
 }
 
 /**
- * Retrieves a teacher's profile and verification status by Telegram numeric User ID.
- * Returns null if the Telegram user is not linked or not an active teacher.
+ * Retrieves any linked ACTIVE TEACHER or ACTIVE ADMIN profile by Telegram numeric User ID.
+ * Returns null if unlinked, inactive, or not TEACHER/ADMIN.
  */
-export const getTeacherProfileByTelegramIdService = async (
+export const getLinkedProfileByTelegramIdService = async (
   telegramUserId: bigint | number | string
 ): Promise<TelegramTeacherProfile | null> => {
   const numericId = typeof telegramUserId === 'bigint' ? telegramUserId : BigInt(telegramUserId)
@@ -337,7 +455,7 @@ export const getTeacherProfileByTelegramIdService = async (
 
   const user = account.user
   const role = (user.role || '').toLowerCase()
-  if (role !== 'teacher' || user.status !== 'ACTIVE') {
+  if ((role !== 'teacher' && role !== 'admin') || user.status !== 'ACTIVE') {
     return null
   }
 
@@ -353,3 +471,16 @@ export const getTeacherProfileByTelegramIdService = async (
   }
 }
 
+/**
+ * Retrieves a teacher's profile and verification status by Telegram numeric User ID.
+ * Strictly returns null unless the linked user is an ACTIVE TEACHER.
+ */
+export const getTeacherProfileByTelegramIdService = async (
+  telegramUserId: bigint | number | string
+): Promise<TelegramTeacherProfile | null> => {
+  const profile = await getLinkedProfileByTelegramIdService(telegramUserId)
+  if (!profile || profile.role.toLowerCase() !== 'teacher') {
+    return null
+  }
+  return profile
+}

@@ -1,0 +1,29 @@
+$ npx.cmd --no-install prisma validate
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+The schema at prisma\schema.prisma is valid 🚀
+
+$ npx.cmd --no-install prisma generate
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Error: 
+EPERM: operation not permitted, rename 'D:\e-learning-project\e-learning_server\node_modules\.prisma\client\query_engine-windows.dll.node.tmp21796' -> 'D:\e-learning-project\e-learning_server\node_modules\.prisma\client\query_engine-windows.dll.node'
+
+
+
+$ npx.cmd --no-install prisma migrate status
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "tmdemy", schema "public" at "localhost:5432"
+
+17 migrations found in prisma/migrations
+
+Database schema is up to date!
+
+$ npx.cmd --no-install prisma generate (retry outside sandbox)
+Environment variables loaded from .env
+Prisma schema loaded from prisma/schema.prisma
+EPERM again when replacing query_engine-windows.dll.node; regeneration remains BLOCKED (exact Windows lock/permission cause NOT VERIFIED).
+Existing generated Prisma Client 6.4.1 was used successfully for local HTTP/database tests.
+
+

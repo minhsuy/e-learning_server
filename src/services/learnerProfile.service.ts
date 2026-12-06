@@ -1,3 +1,4 @@
+import { CourseStatus } from '@prisma/client'
 import { prisma, PrismaTransactionClient } from '~/config/prisma'
 import { LearnerInteraction, LearnerLevel, LearnerProfile } from '~/models/recommendation.model'
 
@@ -29,11 +30,15 @@ export class LearnerProfileBuilder {
     tx?: PrismaTransactionClient
   ): Promise<LearnerProfile> {
     const client = tx || prisma
+    const activeCourseFilter = {
+      isDestroyed: false,
+      status: CourseStatus.APPROVED
+    }
 
-    // 1. Parallel retrieval of learner interaction signals
+    // 1. Parallel retrieval of learner interaction signals (strictly approved & non-destroyed courses)
     const [enrollments, ratings, favorites, certificates] = await Promise.all([
       client.enrollment.findMany({
-        where: { userId },
+        where: { userId, course: activeCourseFilter },
         select: {
           courseId: true,
           progress: true,
@@ -43,20 +48,20 @@ export class LearnerProfileBuilder {
         }
       }),
       client.rating.findMany({
-        where: { userId, status: 'ACTIVE' },
+        where: { userId, status: 'ACTIVE', course: activeCourseFilter },
         select: {
           courseId: true,
           rate: true
         }
       }),
       client.favoriteCourse.findMany({
-        where: { userId },
+        where: { userId, course: activeCourseFilter },
         select: {
           courseId: true
         }
       }),
       client.certificate.findMany({
-        where: { userId },
+        where: { userId, course: activeCourseFilter },
         select: {
           courseId: true,
           issuedAt: true
@@ -101,10 +106,7 @@ export class LearnerProfileBuilder {
       }
 
       const isCompleted =
-        statusUpper === 'COMPLETED' ||
-        progressClamped >= 100 ||
-        completedAt !== null ||
-        certificateMap.has(courseId)
+        statusUpper === 'COMPLETED' || progressClamped >= 100 || completedAt !== null || certificateMap.has(courseId)
 
       if (isCompleted) {
         completedCourseIdSet.add(courseId)
@@ -119,6 +121,22 @@ export class LearnerProfileBuilder {
         enrolled_at: enrolledAt,
         completed_at: completedAt
       })
+    }
+
+    // Process certificate-only completions (certificates without a corresponding enrollment row)
+    for (const [courseId, issuedAt] of certificateMap.entries()) {
+      completedCourseIdSet.add(courseId)
+      if (!interactionMap.has(courseId)) {
+        interactionMap.set(courseId, {
+          course_id: courseId,
+          progress: 100,
+          status: 'COMPLETED',
+          rating: ratingMap.get(courseId) ?? null,
+          is_favorite: favoriteSet.has(courseId),
+          enrolled_at: null,
+          completed_at: issuedAt.toISOString()
+        })
+      }
     }
 
     // Process non-enrolled ratings or favorites
@@ -176,4 +194,3 @@ export class LearnerProfileBuilder {
 }
 
 export const defaultLearnerProfileBuilder = new LearnerProfileBuilder()
-

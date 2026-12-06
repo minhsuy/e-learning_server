@@ -1,5 +1,6 @@
 import { CourseStatus, EEnrollmentStatus, EOrderStatus, ERatingStatus, Prisma } from '@prisma/client'
 import { prisma, PrismaTransactionClient } from '~/config/prisma'
+import { zeroFillTimeline } from '~/utils/dateAnalytics'
 
 /**
  * TMDEMY — FUNCTIONAL REPOSITORY: TEACHER STATISTICS
@@ -29,6 +30,8 @@ export interface TeacherOverviewMetrics {
     totalRevenue: number
     totalOrders: number
     completedOrders: number
+    paidOrders: number
+    freeOrders: number
     averageOrderValue: number
     currency: string
   }
@@ -55,11 +58,26 @@ export interface TeacherRevenueStats {
     totalRevenue: number
     totalOrders: number
     completedOrders: number
+    paidOrders: number
+    freeOrders: number
     totalDiscount: number
     averageOrderValue: number
     currency: string
   }
   timeline: RevenueTimelinePoint[]
+  methodBreakdown?: Array<{
+    paymentMethod: string
+    completedOrders: number
+    revenue: number
+  }>
+  reporting?: {
+    timeBasis: 'createdAt' | 'paidAt' | 'recognizedAt'
+    timezone: string
+    startDate: string
+    endDate: string
+    legacyEstimatedOrders: number
+    undatedLegacyOrders: number
+  }
 }
 
 export interface CourseStatItem {
@@ -75,6 +93,8 @@ export interface CourseStatItem {
   totalStudents: number
   totalRevenue: number
   completedOrders: number
+  paidOrders?: number
+  freeOrders?: number
   averageRating: number
   totalReviews: number
   averageProgress: number
@@ -84,6 +104,8 @@ export interface CourseStatItem {
     totalStudents: number
     totalRevenue: number
     completedOrders: number
+    paidOrders?: number
+    freeOrders?: number
     averageRating: number
     totalReviews: number
     averageProgress: number
@@ -170,6 +192,8 @@ export interface CoursePerformanceData {
     revenue: {
       totalRevenue: number
       completedOrders: number
+      paidOrders: number
+      freeOrders: number
       totalDiscount: number
       averageOrderValue: number
       currency: string
@@ -280,6 +304,8 @@ export const getTeacherOverviewMetrics = async (
     activeStudents,
     completedStudents,
     revenueAgg,
+    paidOrdersCount,
+    freeOrdersCount,
     ratingAgg,
     certificatesIssued
   ] = await Promise.all([
@@ -310,11 +336,25 @@ export const getTeacherOverviewMetrics = async (
     }),
     client.order.aggregate({
       where: {
-        course: { authorId: teacherId, isDestroyed: false },
+        course: { authorId: teacherId },
         status: EOrderStatus.COMPLETED
       },
       _sum: { total: true },
       _count: { id: true }
+    }),
+    client.order.count({
+      where: {
+        course: { authorId: teacherId },
+        status: EOrderStatus.COMPLETED,
+        total: { gt: 0 }
+      }
+    }),
+    client.order.count({
+      where: {
+        course: { authorId: teacherId },
+        status: EOrderStatus.COMPLETED,
+        total: 0
+      }
     }),
     client.rating.aggregate({
       where: {
@@ -332,10 +372,8 @@ export const getTeacherOverviewMetrics = async (
   const totalRevenue = Number(revenueAgg._sum.total || 0)
   const completedOrders = revenueAgg._count.id || 0
   const totalOrders = completedOrders
-  const averageOrderValue =
-    completedOrders > 0 ? Math.round((totalRevenue / completedOrders) * 100) / 100 : 0
-  const averageRating =
-    ratingAgg._avg.rate !== null ? Math.round(Number(ratingAgg._avg.rate) * 100) / 100 : 0
+  const averageOrderValue = completedOrders > 0 ? Math.round((totalRevenue / completedOrders) * 100) / 100 : 0
+  const averageRating = ratingAgg._avg.rate !== null ? Math.round(Number(ratingAgg._avg.rate) * 100) / 100 : 0
   const totalReviews = ratingAgg._count.id || 0
   const totalStudents = studentsGroup.length
 
@@ -356,6 +394,8 @@ export const getTeacherOverviewMetrics = async (
       totalRevenue,
       totalOrders,
       completedOrders,
+      paidOrders: paidOrdersCount,
+      freeOrders: freeOrdersCount,
       averageOrderValue,
       currency: 'VND'
     },
@@ -381,70 +421,142 @@ export const getTeacherRevenueStats = async (
     endDate: Date
     courseId?: string
     isMonthly?: boolean
+    timeBasis?: 'createdAt' | 'paidAt' | 'recognizedAt'
+    timezone?: string
   },
   tx?: PrismaTransactionClient
 ): Promise<TeacherRevenueStats> => {
   const client = tx ?? prisma
   const { teacherId, startDate, endDate, courseId, isMonthly } = params
+  const timeBasis = params.timeBasis ?? 'createdAt'
+  const tz = params.timezone ?? 'Asia/Ho_Chi_Minh'
 
-  // Summary aggregation
-  const summaryAgg = await client.order.aggregate({
-    where: {
-      course: {
-        authorId: teacherId,
-        isDestroyed: false,
-        ...(courseId ? { id: courseId } : {})
-      },
-      status: EOrderStatus.COMPLETED,
-      createdAt: {
-        gte: startDate,
-        lt: endDate
-      }
-    },
-    _sum: {
-      total: true,
-      discount: true
-    },
-    _count: {
-      id: true
-    }
-  })
+  const targetDateCol =
+    timeBasis === 'recognizedAt'
+      ? Prisma.sql`COALESCE(o.paid_at, o.created_at)`
+      : timeBasis === 'paidAt'
+        ? Prisma.sql`o.paid_at`
+        : Prisma.sql`o.created_at`
 
-  const totalRevenue = Number(summaryAgg._sum.total || 0)
-  const totalDiscount = Number(summaryAgg._sum.discount || 0)
-  const totalOrders = summaryAgg._count.id || 0
-  const completedOrders = totalOrders
-  const averageOrderValue =
-    totalOrders > 0 ? Math.round((totalRevenue / totalOrders) * 100) / 100 : 0
+  const courseFilter = courseId ? Prisma.sql`AND c.id = ${courseId}::uuid` : Prisma.empty
+  const paidNotNullSql = timeBasis === 'paidAt' ? Prisma.sql`AND o.paid_at IS NOT NULL` : Prisma.empty
 
-  // Timeline aggregation using safe parameterized SQL
-  const truncDateSql = isMonthly
-    ? Prisma.sql`DATE_TRUNC('month', o.created_at)`
-    : Prisma.sql`DATE_TRUNC('day', o.created_at)`
+  // Summary aggregation using parameterized raw SQL to support timeBasis & historical revenue
+  const [summaryRaw, methodRaw, legacyCountRaw] = await Promise.all([
+    client.$queryRaw<
+      Array<{
+        totalRevenue: number
+        totalDiscount: number
+        completedOrders: number
+        paidOrders: number
+        freeOrders: number
+      }>
+    >`
+      SELECT 
+        COALESCE(SUM(o.total), 0)::float AS "totalRevenue",
+        COALESCE(SUM(o.discount), 0)::float AS "totalDiscount",
+        COUNT(o.id)::int AS "completedOrders",
+        COUNT(CASE WHEN o.total > 0 THEN 1 END)::int AS "paidOrders",
+        COUNT(CASE WHEN o.total = 0 THEN 1 END)::int AS "freeOrders"
+      FROM orders o
+      JOIN courses c ON o.course_id = c.id
+      WHERE c.author_id = ${teacherId}::uuid
+        ${courseFilter}
+        AND o.status = 'completed'::"EOrderStatus"
+        ${paidNotNullSql}
+        AND (${targetDateCol} AT TIME ZONE 'UTC') >= ${startDate}
+        AND (${targetDateCol} AT TIME ZONE 'UTC') < ${endDate};
+    `,
+    client.$queryRaw<
+      Array<{
+        paymentMethod: string
+        completedOrders: number
+        revenue: number
+      }>
+    >`
+      SELECT
+        COALESCE(o.payment_method::text, 'legacy_unknown') AS "paymentMethod",
+        COUNT(o.id)::int AS "completedOrders",
+        COALESCE(SUM(o.total), 0)::float AS "revenue"
+      FROM orders o
+      JOIN courses c ON o.course_id = c.id
+      WHERE c.author_id = ${teacherId}::uuid
+        ${courseFilter}
+        AND o.status = 'completed'::"EOrderStatus"
+        ${paidNotNullSql}
+        AND (${targetDateCol} AT TIME ZONE 'UTC') >= ${startDate}
+        AND (${targetDateCol} AT TIME ZONE 'UTC') < ${endDate}
+      GROUP BY 1
+      ORDER BY 1 ASC;
+    `,
+    timeBasis === 'recognizedAt'
+      ? client.$queryRaw<Array<{ count: number }>>`
+          SELECT COUNT(o.id)::int AS "count"
+          FROM orders o
+          JOIN courses c ON o.course_id = c.id
+          WHERE c.author_id = ${teacherId}::uuid
+            ${courseFilter}
+            AND o.status = 'completed'::"EOrderStatus"
+            AND o.paid_at IS NULL
+            AND (o.created_at AT TIME ZONE 'UTC') >= ${startDate}
+            AND (o.created_at AT TIME ZONE 'UTC') < ${endDate};
+        `
+      : timeBasis === 'paidAt'
+        ? client.$queryRaw<Array<{ count: number }>>`
+            SELECT COUNT(o.id)::int AS "count"
+            FROM orders o
+            JOIN courses c ON o.course_id = c.id
+            WHERE c.author_id = ${teacherId}::uuid
+              ${courseFilter}
+              AND o.status = 'completed'::"EOrderStatus"
+              AND o.paid_at IS NULL;
+          `
+        : Promise.resolve([{ count: 0 }])
+  ])
+
+  const sumRow = summaryRaw[0]
+  const totalRevenue = Number(sumRow?.totalRevenue || 0)
+  const totalDiscount = Number(sumRow?.totalDiscount || 0)
+  const completedOrders = Number(sumRow?.completedOrders || 0)
+  const paidOrders = Number(sumRow?.paidOrders || 0)
+  const freeOrders = Number(sumRow?.freeOrders || 0)
+  const totalOrders = completedOrders
+  const averageOrderValue = completedOrders > 0 ? Math.round((totalRevenue / completedOrders) * 100) / 100 : 0
+  const legacyEstimatedOrders = timeBasis === 'recognizedAt' ? Number(legacyCountRaw[0]?.count || 0) : 0
+  const undatedLegacyOrders = timeBasis === 'paidAt' ? Number(legacyCountRaw[0]?.count || 0) : 0
+
+  const methodBreakdown = methodRaw.map((m) => ({
+    paymentMethod: m.paymentMethod,
+    completedOrders: Number(m.completedOrders || 0),
+    revenue: Number(m.revenue || 0)
+  }))
+
+  // Timeline aggregation with timezone conversion and zero-filling
+  const truncExpr = isMonthly
+    ? Prisma.sql`DATE_TRUNC('month', (${targetDateCol} AT TIME ZONE 'UTC') AT TIME ZONE ${tz})`
+    : Prisma.sql`DATE_TRUNC('day', (${targetDateCol} AT TIME ZONE 'UTC') AT TIME ZONE ${tz})`
   const dateFormat = isMonthly ? 'YYYY-MM' : 'YYYY-MM-DD'
-
-  const courseFilter = courseId
-    ? Prisma.sql`AND c.id = ${courseId}::uuid`
-    : Prisma.empty
 
   const timelineRaw = await client.$queryRaw<Array<{ date: string; revenue: number; orderCount: number }>>`
     SELECT 
-      TO_CHAR(${truncDateSql}, ${dateFormat}) AS "date",
+      TO_CHAR(${truncExpr}, ${dateFormat}) AS "date",
       COALESCE(SUM(o.total), 0)::float AS "revenue",
       COUNT(o.id)::int AS "orderCount"
     FROM orders o
     JOIN courses c ON o.course_id = c.id
     WHERE c.author_id = ${teacherId}::uuid
-      AND c.is_destroyed = false
       ${courseFilter}
       AND o.status = 'completed'::"EOrderStatus"
-      AND o.created_at >= ${startDate}
-      AND o.created_at < ${endDate}
+      ${paidNotNullSql}
+      AND (${targetDateCol} AT TIME ZONE 'UTC') >= ${startDate}
+      AND (${targetDateCol} AT TIME ZONE 'UTC') < ${endDate}
     GROUP BY 1
     ORDER BY 1 ASC;
   `
 
-  const timeline: RevenueTimelinePoint[] = timelineRaw.map((row) => ({
+  const zeroFilled = zeroFillTimeline(startDate, endDate, isMonthly ? 'month' : 'day', tz, timelineRaw)
+
+  const timeline: RevenueTimelinePoint[] = zeroFilled.map((row) => ({
     date: row.date,
     revenue: Number(row.revenue || 0),
     orderCount: Number(row.orderCount || 0),
@@ -456,11 +568,22 @@ export const getTeacherRevenueStats = async (
       totalRevenue,
       totalOrders,
       completedOrders,
+      paidOrders,
+      freeOrders,
       totalDiscount,
       averageOrderValue,
       currency: 'VND'
     },
-    timeline
+    timeline,
+    methodBreakdown,
+    reporting: {
+      timeBasis,
+      timezone: tz,
+      startDate: startDate.toISOString(),
+      endDate: endDate.toISOString(),
+      legacyEstimatedOrders,
+      undatedLegacyOrders
+    }
   }
 }
 
@@ -486,23 +609,21 @@ export const getTeacherCoursesStats = async (
   let orderBySql: Prisma.Sql
   switch (sortBy) {
     case 'revenue':
-      orderBySql = isAsc ? Prisma.sql`"totalRevenue" ASC` : Prisma.sql`"totalRevenue" DESC`
+      orderBySql = isAsc ? Prisma.sql`"totalRevenue" ASC, c.id ASC` : Prisma.sql`"totalRevenue" DESC, c.id ASC`
       break
     case 'students':
-      orderBySql = isAsc ? Prisma.sql`"totalStudents" ASC` : Prisma.sql`"totalStudents" DESC`
+      orderBySql = isAsc ? Prisma.sql`"totalStudents" ASC, c.id ASC` : Prisma.sql`"totalStudents" DESC, c.id ASC`
       break
     case 'rating':
-      orderBySql = isAsc ? Prisma.sql`"averageRating" ASC` : Prisma.sql`"averageRating" DESC`
+      orderBySql = isAsc ? Prisma.sql`"averageRating" ASC, c.id ASC` : Prisma.sql`"averageRating" DESC, c.id ASC`
       break
     case 'createdAt':
     default:
-      orderBySql = isAsc ? Prisma.sql`c.created_at ASC` : Prisma.sql`c.created_at DESC`
+      orderBySql = isAsc ? Prisma.sql`c.created_at ASC, c.id ASC` : Prisma.sql`c.created_at DESC, c.id ASC`
       break
   }
 
-  const statusSql = status
-    ? Prisma.sql`AND c.status = ${status}::"CourseStatus"`
-    : Prisma.empty
+  const statusSql = status ? Prisma.sql`AND c.status = ${status.toLowerCase()}::"CourseStatus"` : Prisma.empty
 
   // Total count for pagination
   const total = await client.course.count({
@@ -529,6 +650,8 @@ export const getTeacherCoursesStats = async (
       totalStudents: number
       totalRevenue: number
       completedOrders: number
+      paidOrders: number
+      freeOrders: number
       averageRating: number
       totalReviews: number
       averageProgress: number
@@ -547,6 +670,8 @@ export const getTeacherCoursesStats = async (
       COALESCE(e_agg.total_students, 0)::int AS "totalStudents",
       COALESCE(o_agg.total_revenue, 0)::float AS "totalRevenue",
       COALESCE(o_agg.completed_orders, 0)::int AS "completedOrders",
+      COALESCE(o_agg.paid_orders, 0)::int AS "paidOrders",
+      COALESCE(o_agg.free_orders, 0)::int AS "freeOrders",
       COALESCE(r_agg.avg_rating, 0)::float AS "averageRating",
       COALESCE(r_agg.total_reviews, 0)::int AS "totalReviews",
       COALESCE(e_agg.avg_progress, 0)::float AS "averageProgress",
@@ -557,30 +682,38 @@ export const getTeacherCoursesStats = async (
     FROM courses c
     LEFT JOIN (
       SELECT 
-        course_id,
-        COUNT(id) AS total_students,
-        COUNT(CASE WHEN status = 'completed'::"EEnrollmentStatus" OR progress = 100 THEN 1 END) AS completed_students,
-        ROUND(AVG(progress), 2) AS avg_progress
-      FROM enrollments
-      GROUP BY course_id
+        e.course_id,
+        COUNT(e.id) AS total_students,
+        COUNT(CASE WHEN e.status = 'completed'::"EEnrollmentStatus" OR e.progress = 100 THEN 1 END) AS completed_students,
+        ROUND(AVG(e.progress), 2) AS avg_progress
+      FROM enrollments e
+      JOIN courses c_sub ON e.course_id = c_sub.id
+      WHERE c_sub.author_id = ${teacherId}::uuid
+      GROUP BY e.course_id
     ) e_agg ON c.id = e_agg.course_id
     LEFT JOIN (
       SELECT 
-        course_id,
-        SUM(total) AS total_revenue,
-        COUNT(id) AS completed_orders
-      FROM orders
-      WHERE status = 'completed'::"EOrderStatus"
-      GROUP BY course_id
+        o.course_id,
+        SUM(o.total) AS total_revenue,
+        COUNT(o.id) AS completed_orders,
+        COUNT(CASE WHEN o.total > 0 THEN 1 END) AS paid_orders,
+        COUNT(CASE WHEN o.total = 0 THEN 1 END) AS free_orders
+      FROM orders o
+      JOIN courses c_sub ON o.course_id = c_sub.id
+      WHERE o.status = 'completed'::"EOrderStatus"
+        AND c_sub.author_id = ${teacherId}::uuid
+      GROUP BY o.course_id
     ) o_agg ON c.id = o_agg.course_id
     LEFT JOIN (
       SELECT 
-        course_id,
-        ROUND(AVG(rate), 2) AS avg_rating,
-        COUNT(id) AS total_reviews
-      FROM ratings
-      WHERE status = 'active'::"ERatingStatus"
-      GROUP BY course_id
+        r.course_id,
+        ROUND(AVG(r.rate), 2) AS avg_rating,
+        COUNT(r.id) AS total_reviews
+      FROM ratings r
+      JOIN courses c_sub ON r.course_id = c_sub.id
+      WHERE r.status = 'active'::"ERatingStatus"
+        AND c_sub.author_id = ${teacherId}::uuid
+      GROUP BY r.course_id
     ) r_agg ON c.id = r_agg.course_id
     WHERE c.author_id = ${teacherId}::uuid
       AND c.is_destroyed = false
@@ -593,6 +726,8 @@ export const getTeacherCoursesStats = async (
     const totalStudents = Number(c.totalStudents || 0)
     const totalRevenue = Number(c.totalRevenue || 0)
     const completedOrders = Number(c.completedOrders || 0)
+    const paidOrders = Number(c.paidOrders || 0)
+    const freeOrders = Number(c.freeOrders || 0)
     const averageRating = Number(c.averageRating || 0)
     const totalReviews = Number(c.totalReviews || 0)
     const averageProgress = Number(c.averageProgress || 0)
@@ -612,6 +747,8 @@ export const getTeacherCoursesStats = async (
       totalStudents,
       totalRevenue,
       completedOrders,
+      paidOrders,
+      freeOrders,
       averageRating,
       totalReviews,
       averageProgress,
@@ -621,6 +758,8 @@ export const getTeacherCoursesStats = async (
         totalStudents,
         totalRevenue,
         completedOrders,
+        paidOrders,
+        freeOrders,
         averageRating,
         totalReviews,
         averageProgress,
@@ -686,14 +825,13 @@ export const getTeacherEnrollmentStats = async (
 
   const total = active + completed + canceled
 
-  // Timeline
+  // Timeline with timezone alignment
+  const tz = 'Asia/Ho_Chi_Minh'
   const truncDateSql = isMonthly
-    ? Prisma.sql`DATE_TRUNC('month', e.enrolled_at)`
-    : Prisma.sql`DATE_TRUNC('day', e.enrolled_at)`
+    ? Prisma.sql`DATE_TRUNC('month', (e.enrolled_at AT TIME ZONE 'UTC') AT TIME ZONE ${tz})`
+    : Prisma.sql`DATE_TRUNC('day', (e.enrolled_at AT TIME ZONE 'UTC') AT TIME ZONE ${tz})`
   const dateFormat = isMonthly ? 'YYYY-MM' : 'YYYY-MM-DD'
-  const courseFilter = courseId
-    ? Prisma.sql`AND c.id = ${courseId}::uuid`
-    : Prisma.empty
+  const courseFilter = courseId ? Prisma.sql`AND c.id = ${courseId}::uuid` : Prisma.empty
 
   const timelineRaw = await client.$queryRaw<Array<{ date: string; enrollmentsCount: number }>>`
     SELECT 
@@ -702,9 +840,10 @@ export const getTeacherEnrollmentStats = async (
     FROM enrollments e
     JOIN courses c ON e.course_id = c.id
     WHERE c.author_id = ${teacherId}::uuid
+      AND c.is_destroyed = false
       ${courseFilter}
-      AND e.enrolled_at >= ${startDate}
-      AND e.enrolled_at < ${endDate}
+      AND (e.enrolled_at AT TIME ZONE 'UTC') >= ${startDate}
+      AND (e.enrolled_at AT TIME ZONE 'UTC') < ${endDate}
     GROUP BY 1
     ORDER BY 1 ASC;
   `
@@ -821,15 +960,10 @@ export const getTeacherLearningStats = async (
 
   const averageProgress =
     progressAgg._avg.progress !== null ? Math.round(Number(progressAgg._avg.progress) * 100) / 100 : 0
-  const completionRate =
-    totalEnrollments > 0
-      ? Math.round((completedEnrollments / totalEnrollments) * 10000) / 100
-      : 0
+  const completionRate = totalEnrollments > 0 ? Math.round((completedEnrollments / totalEnrollments) * 10000) / 100 : 0
 
   // Quiz submissions and pass rate aggregation
-  const courseFilter = courseId
-    ? Prisma.sql`AND c.id = ${courseId}::uuid`
-    : Prisma.empty
+  const courseFilter = courseId ? Prisma.sql`AND c.id = ${courseId}::uuid` : Prisma.empty
 
   const quizAgg = await client.$queryRaw<
     Array<{
@@ -853,14 +987,10 @@ export const getTeacherLearningStats = async (
   const totalSubmissions = Number(quizRow?.totalSubmissions || 0)
   const averageScorePercentage = totalSubmissions > 0 ? Number(quizRow?.avgScore || 0) : 0
   const passRate =
-    totalSubmissions > 0
-      ? Math.round((Number(quizRow?.passedSubmissions || 0) / totalSubmissions) * 10000) / 100
-      : 0
+    totalSubmissions > 0 ? Math.round((Number(quizRow?.passedSubmissions || 0) / totalSubmissions) * 10000) / 100 : 0
 
   const certificateRate =
-    totalEnrollments > 0
-      ? Math.round((totalCertificatesIssued / totalEnrollments) * 10000) / 100
-      : 0
+    totalEnrollments > 0 ? Math.round((totalCertificatesIssued / totalEnrollments) * 10000) / 100 : 0
 
   return {
     totalStudents: totalEnrollments,
@@ -927,7 +1057,7 @@ export const getCoursePerformanceStats = async (
 
   // 2. Parallel data fetching
   const [
-    orderAgg,
+    [orderAgg, paidOrdersCourse, freeOrdersCourse],
     [totalStudents, activeStudents, completedStudents, canceledStudents, progressAgg],
     [ratingAgg, ratingDistRaw],
     [certificatesIssued, certGradeAgg],
@@ -938,11 +1068,19 @@ export const getCoursePerformanceStats = async (
     quizSubsRaw
   ] = await Promise.all([
     // Group A: Orders / Revenue
-    client.order.aggregate({
-      where: { courseId, status: EOrderStatus.COMPLETED },
-      _sum: { total: true, discount: true },
-      _count: { id: true }
-    }),
+    Promise.all([
+      client.order.aggregate({
+        where: { courseId, status: EOrderStatus.COMPLETED },
+        _sum: { total: true, discount: true },
+        _count: { id: true }
+      }),
+      client.order.count({
+        where: { courseId, status: EOrderStatus.COMPLETED, total: { gt: 0 } }
+      }),
+      client.order.count({
+        where: { courseId, status: EOrderStatus.COMPLETED, total: 0 }
+      })
+    ]),
     // Group B: Enrollments
     Promise.all([
       client.enrollment.count({ where: { courseId } }),
@@ -979,10 +1117,7 @@ export const getCoursePerformanceStats = async (
         courseId,
         chapter: { isDestroyed: false }
       },
-      orderBy: [
-        { chapter: { order: 'asc' } },
-        { order: 'asc' }
-      ],
+      orderBy: [{ chapter: { order: 'asc' } }, { order: 'asc' }],
       select: {
         id: true,
         title: true,
@@ -1049,22 +1184,15 @@ export const getCoursePerformanceStats = async (
   const totalRevenue = Number(orderAgg._sum.total || 0)
   const completedOrders = orderAgg._count.id || 0
   const totalDiscount = Number(orderAgg._sum.discount || 0)
-  const averageOrderValue =
-    completedOrders > 0 ? Math.round((totalRevenue / completedOrders) * 100) / 100 : 0
+  const averageOrderValue = completedOrders > 0 ? Math.round((totalRevenue / completedOrders) * 100) / 100 : 0
 
   // Process Students
-  const completionRate =
-    totalStudents > 0
-      ? Math.round((completedStudents / totalStudents) * 10000) / 100
-      : 0
+  const completionRate = totalStudents > 0 ? Math.round((completedStudents / totalStudents) * 10000) / 100 : 0
   const averageProgress =
-    progressAgg._avg.progress !== null
-      ? Math.round(Number(progressAgg._avg.progress) * 100) / 100
-      : 0
+    progressAgg._avg.progress !== null ? Math.round(Number(progressAgg._avg.progress) * 100) / 100 : 0
 
   // Process Ratings
-  const averageRating =
-    ratingAgg._avg.rate !== null ? Math.round(Number(ratingAgg._avg.rate) * 100) / 100 : 0
+  const averageRating = ratingAgg._avg.rate !== null ? Math.round(Number(ratingAgg._avg.rate) * 100) / 100 : 0
   const totalReviews = ratingAgg._count.id || 0
   const ratingDistribution = {
     '1': 0,
@@ -1081,35 +1209,24 @@ export const getCoursePerformanceStats = async (
   }
 
   // Process Certificates
-  const certificateRate =
-    totalStudents > 0
-      ? Math.round((certificatesIssued / totalStudents) * 10000) / 100
-      : 0
+  const certificateRate = totalStudents > 0 ? Math.round((certificatesIssued / totalStudents) * 10000) / 100 : 0
   const averageCertificateGrade =
-    certGradeAgg._avg.grade !== null
-      ? Math.round(Number(certGradeAgg._avg.grade) * 100) / 100
-      : 0
+    certGradeAgg._avg.grade !== null ? Math.round(Number(certGradeAgg._avg.grade) * 100) / 100 : 0
 
   // Process Curriculum & Lesson Funnel
   const totalLessons = lessons.length
   const totalDuration = lessons.reduce((sum, l) => sum + (l.duration || 0), 0)
-  const completedMap = new Map<string, number>(
-    progressGroup.map((p) => [p.lessonId, p._count.id])
-  )
+  const completedMap = new Map<string, number>(progressGroup.map((p) => [p.lessonId, p._count.id]))
 
   let prevCompleted: number | null = null
   const lessonsFunnel = lessons.map((l, index) => {
     const lessonCompleted = completedMap.get(l.id) || 0
-    const lessonCompRate =
-      totalStudents > 0
-        ? Math.round((lessonCompleted / totalStudents) * 10000) / 100
-        : 0
+    const lessonCompRate = totalStudents > 0 ? Math.round((lessonCompleted / totalStudents) * 10000) / 100 : 0
 
     let dropOffFromPrevious = 0
     if (index > 0 && prevCompleted !== null && prevCompleted > 0) {
       const dropDiff = prevCompleted - lessonCompleted
-      dropOffFromPrevious =
-        dropDiff > 0 ? Math.round((dropDiff / prevCompleted) * 10000) / 100 : 0
+      dropOffFromPrevious = dropDiff > 0 ? Math.round((dropDiff / prevCompleted) * 10000) / 100 : 0
     }
     prevCompleted = lessonCompleted
 
@@ -1133,10 +1250,7 @@ export const getCoursePerformanceStats = async (
   })
 
   // Process Quizzes
-  const subMap = new Map<
-    string,
-    { submissionsCount: number; averageScore: number; passCount: number }
-  >(
+  const subMap = new Map<string, { submissionsCount: number; averageScore: number; passCount: number }>(
     quizSubsRaw.map((s) => [
       s.quizId,
       {
@@ -1160,10 +1274,7 @@ export const getCoursePerformanceStats = async (
     const submissionsCount = stats.submissionsCount
     const passCount = stats.passCount
     const averageScore = stats.averageScore
-    const passRate =
-      submissionsCount > 0
-        ? Math.round((passCount / submissionsCount) * 10000) / 100
-        : 0
+    const passRate = submissionsCount > 0 ? Math.round((passCount / submissionsCount) * 10000) / 100 : 0
 
     totalQuizSubmissions += submissionsCount
     totalQuizPassCount += passCount
@@ -1184,13 +1295,9 @@ export const getCoursePerformanceStats = async (
   })
 
   const overallAvgScore =
-    totalQuizSubmissions > 0
-      ? Math.round((weightedScoreSum / totalQuizSubmissions) * 100) / 100
-      : 0
+    totalQuizSubmissions > 0 ? Math.round((weightedScoreSum / totalQuizSubmissions) * 100) / 100 : 0
   const overallPassRate =
-    totalQuizSubmissions > 0
-      ? Math.round((totalQuizPassCount / totalQuizSubmissions) * 10000) / 100
-      : 0
+    totalQuizSubmissions > 0 ? Math.round((totalQuizPassCount / totalQuizSubmissions) * 10000) / 100 : 0
 
   return {
     course: {
@@ -1224,6 +1331,8 @@ export const getCoursePerformanceStats = async (
       revenue: {
         totalRevenue,
         completedOrders,
+        paidOrders: paidOrdersCourse,
+        freeOrders: freeOrdersCourse,
         totalDiscount,
         averageOrderValue,
         currency: 'VND'
@@ -1262,4 +1371,3 @@ export const getCoursePerformanceStats = async (
     lessonsFunnel
   }
 }
-

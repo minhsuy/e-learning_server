@@ -10,12 +10,24 @@ import {
   NotificationPublicPayload
 } from '~/repositories/notification.repository'
 import { getIO } from '~/socket/initSocket'
+import { findOrderCompletionNotification } from '~/repositories/notification.repository'
+
+// Financial commit has already succeeded. Never create another notification or
+// turn a best-effort realtime failure into a failed financial response.
+export const dispatchOrderCompletionAfterCommit = async (orderId: string, receiverId: string): Promise<void> => {
+  try {
+    const notification = await findOrderCompletionNotification(orderId, receiverId)
+    if (notification) getIO().to(receiverId).emit('new_notification', formatNotificationResponse(notification))
+  } catch {
+    /* Durable notification remains available through the existing inbox API. */
+  }
+}
 import { ServiceResponse } from '~/types/type'
 import { isValidUUID, withCompatId } from '~/utils/uuid'
 
 /**
  * TMDEMY — NOTIFICATION SERVICE (PostgreSQL / Prisma ORM)
- * 
+ *
  * Replaces legacy Mongoose Notification service.
  * Handles business logic, query pagination, format serialization, and realtime Socket.IO emission.
  */
@@ -109,10 +121,7 @@ export const getNotificationsService = async (
 /**
  * Mark a single notification as read by authenticated receiver.
  */
-export const markNotificationReadService = async (
-  notificationId: string,
-  userId: string
-): Promise<ServiceResponse> => {
+export const markNotificationReadService = async (notificationId: string, userId: string): Promise<ServiceResponse> => {
   if (!isValidUUID(notificationId) || !isValidUUID(userId)) {
     return { success: false, statusCode: 422, message: 'Invalid Notification ID' }
   }
@@ -141,9 +150,7 @@ export const markNotificationReadService = async (
 /**
  * Mark all notifications as read for the authenticated user.
  */
-export const markAllNotificationsReadService = async (
-  userId: string
-): Promise<ServiceResponse> => {
+export const markAllNotificationsReadService = async (userId: string): Promise<ServiceResponse> => {
   if (!isValidUUID(userId)) {
     return { success: false, statusCode: 400, message: 'Invalid user ID' }
   }
@@ -186,9 +193,7 @@ export const pushNotificationService = async ({
   // Normalize type to Prisma ENotificationType
   const upperType = String(type).toUpperCase()
   const validTypes = Object.values(ENotificationType) as string[]
-  const notificationType = validTypes.includes(upperType)
-    ? (upperType as ENotificationType)
-    : ENotificationType.SYSTEM
+  const notificationType = validTypes.includes(upperType) ? (upperType as ENotificationType) : ENotificationType.SYSTEM
 
   const created = await createNotification(
     {

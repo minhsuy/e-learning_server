@@ -14,6 +14,7 @@ import {
   formatStudentsMessage
 } from '../utils/analyticsFormatter'
 import { parseDateRangeArgs } from '../utils/commandParser'
+import { safeReplyHtml } from '../utils/telegramFormatting'
 
 /**
  * TMDEMY — TELEGRAM TEACHER ANALYTICS COMMAND HANDLERS (TG-03B)
@@ -44,14 +45,14 @@ export const handleRevenueCommand = async (ctx: TeacherBotContext): Promise<void
   const parseResult = parseDateRangeArgs(rawArgs, 'revenue')
 
   if (!parseResult.isValid) {
-    await ctx.reply(parseResult.errorMessage, { parse_mode: 'Markdown' })
+    await safeReplyHtml(ctx, parseResult.errorMessage)
     return
   }
 
   try {
     const analytics = await getRevenueAnalyticsService(profile.userId, parseResult.options)
     const message = formatRevenueMessage(profile.username, analytics)
-    await ctx.reply(message, { parse_mode: 'Markdown' })
+    await safeReplyHtml(ctx, message)
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : String(err)
     console.error(`[TelegramAnalytics Error - /revenue] ${errorMsg}`)
@@ -75,20 +76,18 @@ export const handleOrdersCommand = async (ctx: TeacherBotContext): Promise<void>
   const parseResult = parseDateRangeArgs(rawArgs, 'orders')
 
   if (!parseResult.isValid) {
-    await ctx.reply(parseResult.errorMessage, { parse_mode: 'Markdown' })
+    await safeReplyHtml(ctx, parseResult.errorMessage)
     return
   }
 
   try {
     const analytics = await getOrderAnalyticsService(profile.userId, parseResult.options)
     const message = formatOrdersMessage(profile.username, analytics)
-    await ctx.reply(message, { parse_mode: 'Markdown' })
+    await safeReplyHtml(ctx, message)
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : String(err)
     console.error(`[TelegramAnalytics Error - /orders] ${errorMsg}`)
-    await ctx.reply(
-      '❌ Không thể trích xuất thống kê đơn hàng lúc này. Vui lòng thử lại sau.'
-    )
+    await ctx.reply('❌ Không thể trích xuất thống kê đơn hàng lúc này. Vui lòng thử lại sau.')
   }
 }
 
@@ -106,20 +105,18 @@ export const handleStudentsCommand = async (ctx: TeacherBotContext): Promise<voi
   const parseResult = parseDateRangeArgs(rawArgs, 'students')
 
   if (!parseResult.isValid) {
-    await ctx.reply(parseResult.errorMessage, { parse_mode: 'Markdown' })
+    await safeReplyHtml(ctx, parseResult.errorMessage)
     return
   }
 
   try {
     const analytics = await getStudentAnalyticsService(profile.userId, parseResult.options)
     const message = formatStudentsMessage(profile.username, analytics)
-    await ctx.reply(message, { parse_mode: 'Markdown' })
+    await safeReplyHtml(ctx, message)
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : String(err)
     console.error(`[TelegramAnalytics Error - /students] ${errorMsg}`)
-    await ctx.reply(
-      '❌ Không thể trích xuất thống kê học viên lúc này. Vui lòng thử lại sau.'
-    )
+    await ctx.reply('❌ Không thể trích xuất thống kê học viên lúc này. Vui lòng thử lại sau.')
   }
 }
 
@@ -136,13 +133,11 @@ export const handleCoursesCommand = async (ctx: TeacherBotContext): Promise<void
   try {
     const analytics = await getCourseAnalyticsService(profile.userId)
     const message = formatCoursesMessage(profile.username, analytics)
-    await ctx.reply(message, { parse_mode: 'Markdown' })
+    await safeReplyHtml(ctx, message)
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : String(err)
     console.error(`[TelegramAnalytics Error - /courses] ${errorMsg}`)
-    await ctx.reply(
-      '❌ Không thể trích xuất danh mục khóa học lúc này. Vui lòng thử lại sau.'
-    )
+    await ctx.reply('❌ Không thể trích xuất danh mục khóa học lúc này. Vui lòng thử lại sau.')
   }
 }
 
@@ -159,13 +154,10 @@ export const handleReportCommand = async (ctx: TeacherBotContext): Promise<void>
   try {
     const summary = await getTeacherDashboardSummaryService(profile.userId)
     const message = formatReportMessage(profile.username, summary)
-    await ctx.reply(message, { parse_mode: 'Markdown' })
+    await safeReplyHtml(ctx, message)
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : String(err)
     console.error(`[TelegramAnalytics Error - /report] ${errorMsg}`)
-    await ctx.reply(
-      '❌ Không thể tạo báo cáo tổng hợp lúc này. Vui lòng thử lại sau.'
-    )
+    await ctx.reply('❌ Không thể tạo báo cáo tổng hợp lúc này. Vui lòng thử lại sau.')
   }
 }
-

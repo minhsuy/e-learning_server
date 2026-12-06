@@ -1,0 +1,5 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  load multiple .env files with { path: ['.env.local', '.env'] }
+{"component":"commission","event":"reconciliation_completed","durationMs":57,"anomalyCount":0,"status":"CONSISTENT"}
+{"component":"commission","event":"payout_requested","payoutId":"1b56ac4e-6ccf-4412-a4f9-bccd4bba26f1","teacherId":"bcccc941-398c-4131-b929-94dded1d0d47","outcome":"REQUESTED","durationMs":25}
+{"component":"commission","event":"reconciliation_completed","durationMs":21,"anomalyCount":0,"status":"CONSISTENT"}
+PASS [UPGRADE #20 -> #21] Bit-for-bit SHA-256 preserved, 0 data loss, wallet & payout engine CONSISTENT

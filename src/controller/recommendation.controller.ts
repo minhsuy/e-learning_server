@@ -49,25 +49,23 @@ function parseOptionalStringArray(val: unknown): string[] | undefined {
  * Item-to-Item Similar Course Recommendation.
  * GET /api/recommendations/courses/:courseId/similar
  */
-export const getSimilarCoursesController = asyncHandler(
-  async (req: Request, res: Response): Promise<any> => {
-    const courseId = getParam(req.params.courseId)
-    const top_k = parseOptionalInt(req.query.top_k)
-    const retrieval_depth = parseOptionalInt(req.query.retrieval_depth)
-    const enable_diversity = parseOptionalBoolean(req.query.enable_diversity)
-    const max_courses_per_category = parseOptionalInt(req.query.max_courses_per_category)
+export const getSimilarCoursesController = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  const courseId = getParam(req.params.courseId)
+  const top_k = parseOptionalInt(req.query.top_k)
+  const retrieval_depth = parseOptionalInt(req.query.retrieval_depth)
+  const enable_diversity = parseOptionalBoolean(req.query.enable_diversity)
+  const max_courses_per_category = parseOptionalInt(req.query.max_courses_per_category)
 
-    const result = await defaultRecommendationService.getSimilarCourses({
-      courseId,
-      top_k,
-      retrieval_depth,
-      enable_diversity,
-      max_courses_per_category
-    })
+  const result = await defaultRecommendationService.getSimilarCourses({
+    courseId,
+    top_k,
+    retrieval_depth,
+    enable_diversity,
+    max_courses_per_category
+  })
 
-    return res.status(result.statusCode || (result.success ? 200 : 400)).json(result)
-  }
-)
+  res.status(result.statusCode || (result.success ? 200 : 400)).json(result)
+})
 
 /**
  * User-to-Item Personalized Course Recommendation.
@@ -75,16 +73,19 @@ export const getSimilarCoursesController = asyncHandler(
  * GET /api/recommendations/personalized
  */
 export const getPersonalizedRecommendationsController = asyncHandler(
-  async (req: Request, res: Response): Promise<any> => {
+  async (req: Request, res: Response): Promise<void> => {
+    res.set('Cache-Control', 'private, no-store')
+
     const user = req.user as { userId?: string; id?: string } | undefined
     const userId = user?.userId || user?.id
 
     if (!userId) {
-      return res.status(401).json({
+      res.status(401).json({
         success: false,
         statusCode: 401,
         message: 'Authentication required. Missing user identity in session token.'
       })
+      return
     }
 
     const top_k = parseOptionalInt(req.query.top_k)
@@ -94,14 +95,10 @@ export const getPersonalizedRecommendationsController = asyncHandler(
     const enable_diversity = parseOptionalBoolean(req.query.enable_diversity)
     const max_courses_per_category = parseOptionalInt(req.query.max_courses_per_category)
 
-    const preferredLevelRaw = req.query.preferred_level
-      ? String(req.query.preferred_level).toUpperCase()
-      : undefined
-    const preferred_level =
-      preferredLevelRaw === 'BEGINNER' ||
-      preferredLevelRaw === 'INTERMEDIATE' ||
-      preferredLevelRaw === 'ADVANCED'
-        ? (preferredLevelRaw as LearnerLevel)
+    const preferredLevelRaw = req.query.preferred_level ? String(req.query.preferred_level).toUpperCase() : undefined
+    const preferred_level: LearnerLevel | undefined =
+      preferredLevelRaw === 'BEGINNER' || preferredLevelRaw === 'INTERMEDIATE' || preferredLevelRaw === 'ADVANCED'
+        ? preferredLevelRaw
         : undefined
 
     const preferred_category_names = parseOptionalStringArray(req.query.preferred_category_names)
@@ -120,7 +117,7 @@ export const getPersonalizedRecommendationsController = asyncHandler(
       preferred_topics
     })
 
-    return res.status(result.statusCode || (result.success ? 200 : 400)).json(result)
+    res.status(result.statusCode || (result.success ? 200 : 400)).json(result)
   }
 )
 
@@ -128,10 +125,7 @@ export const getPersonalizedRecommendationsController = asyncHandler(
  * Health & Readiness Check for Recommendation Integration Layer.
  * GET /api/recommendations/health
  */
-export const getRecommendationHealthController = asyncHandler(
-  async (_req: Request, res: Response): Promise<any> => {
-    const result = await defaultRecommendationService.getHealth()
-    return res.status(result.statusCode || (result.success ? 200 : 503)).json(result)
-  }
-)
-
+export const getRecommendationHealthController = asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+  const result = await defaultRecommendationService.getHealth()
+  res.status(result.statusCode || (result.success ? 200 : 503)).json(result)
+})

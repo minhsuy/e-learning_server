@@ -3,6 +3,8 @@ import { PrismaTransactionClient } from '~/config/prisma'
 import { deleteCourse, findCourseById, findCoursesByAuthor, updateCourse } from '~/repositories/course.repository'
 import { ListQuery } from '~/types/type'
 import { isValidUUID, withCompatId } from '~/utils/uuid'
+import { validateCoursePriceVnd } from '~/utils/checkoutMoney'
+import { CommissionValidationError } from '~/models/commission.model'
 import { formatSafeCourse, toPrismaCourseLevel, toPrismaCourseStatus, toPrismaCourseType } from './course.service'
 import { UpdateCourseInput } from '~/models/course.model'
 
@@ -50,8 +52,15 @@ export const updateCourseByTeacherService = async (
       : { disconnect: true }
   }
   if (payload.type !== undefined) updateData.type = toPrismaCourseType(payload.type)
-  if (payload.price !== undefined) updateData.price = Number(payload.price)
-  if (payload.old_price !== undefined) updateData.oldPrice = Number(payload.old_price)
+  try {
+    if (payload.price !== undefined) updateData.price = validateCoursePriceVnd(payload.price, 'price').decimal
+    if (payload.old_price !== undefined) updateData.oldPrice = validateCoursePriceVnd(payload.old_price, 'old_price').decimal
+  } catch (err: unknown) {
+    if (err instanceof CommissionValidationError) {
+      return { success: false, statusCode: 400, message: err.message }
+    }
+    throw err
+  }
   if (payload.level !== undefined) updateData.level = toPrismaCourseLevel(payload.level)
   if (payload.view !== undefined) updateData.view = Number(payload.view)
   if (payload.sold !== undefined) updateData.sold = Number(payload.sold)

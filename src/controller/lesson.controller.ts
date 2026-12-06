@@ -48,7 +48,7 @@ export const deleteLessonController = asyncHandler(async (req: Request, res: Res
 // get lesson by chapter
 export const getLessonsByChapterController = asyncHandler(async (req: Request, res: Response): Promise<any> => {
   const chapterId = getParam(req.params.chapterId)
-  const result = await getLessonsByChapterService(chapterId)
+  const result = await getLessonsByChapterService(chapterId, undefined, req.user?.userId)
 
   return res.status(result.success ? 200 : (result.statusCode ?? 400)).json(result)
 })

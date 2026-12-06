@@ -16,7 +16,7 @@ dotenv.config()
  */
 
 export const DEFAULT_CONFIDENCE_THRESHOLD = 0.75
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.0-flash-lite'
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.1-flash-lite'
 export const DEFAULT_GEMINI_TIMEOUT_MS = 10000
 
 export interface GeminiConfig {
@@ -60,4 +60,3 @@ export function getGeminiConfig(): GeminiConfig {
     isValid
   }
 }
-

@@ -1,10 +1,7 @@
 import { z } from 'zod'
 import { getTelegramBotInstance } from '~/telegram/bot'
-import {
-  escapeMarkdown,
-  formatCount,
-  formatVND
-} from '~/telegram/utils/analyticsFormatter'
+import { formatCount, formatVND } from '~/telegram/utils/analyticsFormatter'
+import { escapeTelegramHtml, safeSendMessageHtml } from '~/telegram/utils/telegramFormatting'
 import {
   getVietnamCalendarDate,
   resolveDailySnapshotRange,
@@ -13,10 +10,7 @@ import {
   calculateNextRunAt,
   calculateSubsequentRunAt
 } from '~/utils/analyticsDateRange'
-import {
-  getTeacherRevenueStats,
-  getTeacherOverviewMetrics
-} from '~/repositories/teacherStatistic.repository'
+import { getTeacherRevenueStats, getTeacherOverviewMetrics } from '~/repositories/teacherStatistic.repository'
 import {
   getTeacherOrderAnalyticsData,
   getTeacherRevenueByCourseInDateRange,
@@ -164,14 +158,14 @@ export function formatReportAiInsight(input: unknown): string[] | null {
 
   const lines: string[] = [
     '',
-    '💡 *NHẬN ĐỊNH NHANH AI*',
+    '💡 <b>NHẬN ĐỊNH NHANH AI</b>',
     '',
-    '📊 *Tình hình kinh doanh:*',
-    escapeMarkdown(cleanObs)
+    '📊 <b>Tình hình kinh doanh:</b>',
+    escapeTelegramHtml(cleanObs)
   ]
 
   if (cleanRec && cleanRec !== 'null' && cleanRec !== 'undefined') {
-    lines.push('', '🚀 *Đề xuất cải thiện:*', escapeMarkdown(cleanRec))
+    lines.push('', '🚀 <b>Đề xuất cải thiện:</b>', escapeTelegramHtml(cleanRec))
   }
 
   return lines
@@ -180,7 +174,10 @@ export function formatReportAiInsight(input: unknown): string[] | null {
 /**
  * Calculates percentage growth safely avoiding division by zero.
  */
-function calculateGrowthPercent(current: number, previous: number): {
+function calculateGrowthPercent(
+  current: number,
+  previous: number
+): {
   percent: number | null
   formattedDelta: string
 } {
@@ -229,31 +226,31 @@ export async function generateDailyReportMessage(
   const topCourseSection = topCourse
     ? [
         '',
-        '🏆 *Khóa học tiêu biểu trong ngày:*',
-        `• *${escapeMarkdown(topCourse.title)}*: ${formatVND(topCourse.revenue)} (${formatCount(topCourse.soldCount)} lượt bán)`
+        '🏆 <b>Khóa học tiêu biểu trong ngày:</b>',
+        `• <b>${escapeTelegramHtml(topCourse.title)}</b>: ${formatVND(topCourse.revenue)} (${formatCount(topCourse.soldCount)} lượt bán)`
       ]
     : []
 
   const pendingSection =
     pendingOrders > 0
-      ? [`• Đơn chờ xử lý: ⏳ *${formatCount(pendingOrders)}* đơn (${formatVND(pendingRevenue)})`]
+      ? [`• Đơn chờ xử lý: ⏳ <b>${formatCount(pendingOrders)}</b> đơn (${formatVND(pendingRevenue)})`]
       : []
 
   const lines = [
-    '📊 *BÁO CÁO KINH DOANH HÀNG NGÀY*',
-    `📅 Ngày: *${dateLabel}*`,
-    `👨‍🏫 Giảng viên: *${escapeMarkdown(teacherName)}*`,
+    '📊 <b>BÁO CÁO KINH DOANH HÀNG NGÀY</b>',
+    `📅 Ngày: <b>${escapeTelegramHtml(dateLabel)}</b>`,
+    `👨‍🏫 Giảng viên: <b>${escapeTelegramHtml(teacherName)}</b>`,
     '',
-    '💰 *Kết quả kinh doanh trong ngày:*',
-    `• Doanh thu thực nhận: *${formatVND(netRevenue)}*`,
-    `• Đơn hàng thành công: *${formatCount(completedOrders)}* đơn`,
-    `• Học viên mới: *+${formatCount(newStudents)}* học viên`,
+    '💰 <b>Kết quả kinh doanh trong ngày:</b>',
+    `• Doanh thu thực nhận: <b>${formatVND(netRevenue)}</b>`,
+    `• Đơn hàng thành công: <b>${formatCount(completedOrders)}</b> đơn`,
+    `• Học viên mới: <b>+${formatCount(newStudents)}</b> học viên`,
     ...pendingSection,
     ...topCourseSection,
     '',
-    '🌐 *Tiến độ toàn thời gian:*',
-    `• Doanh thu tích lũy: *${formatVND(allTimeMetrics.revenue.totalRevenue)}*`,
-    `• Tổng đơn thành công: *${formatCount(allTimeMetrics.revenue.completedOrders)}* đơn`
+    '🌐 <b>Tiến độ toàn thời gian:</b>',
+    `• Doanh thu tích lũy: <b>${formatVND(allTimeMetrics.revenue.totalRevenue)}</b>`,
+    `• Tổng đơn thành công: <b>${formatCount(allTimeMetrics.revenue.completedOrders)}</b> đơn`
   ]
 
   // Optional AI commentary (fail-safe)
@@ -304,14 +301,7 @@ export async function generateWeeklyReportMessage(
   const priorWeek = resolvePriorWeekComparisonRange(referenceDate)
 
   // Fetch metrics for completed week and comparison week concurrently
-  const [
-    weekRevenue,
-    priorRevenue,
-    weekOrders,
-    priorOrders,
-    weekStudents,
-    weekCourses
-  ] = await Promise.all([
+  const [weekRevenue, priorRevenue, weekOrders, priorOrders, weekStudents, weekCourses] = await Promise.all([
     getTeacherRevenueStats({
       teacherId,
       startDate: completedWeek.startDate,
@@ -363,24 +353,24 @@ export async function generateWeeklyReportMessage(
     weekCourses.length > 0
       ? [
           '',
-          '🏆 *Top khóa học tuần qua:*',
+          '🏆 <b>Top khóa học tuần qua:</b>',
           ...weekCourses.slice(0, 3).map((c, idx) => {
-            const title = escapeMarkdown(c.title)
-            return `${idx + 1}. *${title}*: ${formatVND(c.revenue)} (${formatCount(c.soldCount)} đơn)`
+            const title = escapeTelegramHtml(c.title)
+            return `${idx + 1}. <b>${title}</b>: ${formatVND(c.revenue)} (${formatCount(c.soldCount)} đơn)`
           })
         ]
-      : ['', '🏆 *Top khóa học tuần qua:* _Chưa phát sinh doanh thu_']
+      : ['', '🏆 <b>Top khóa học tuần qua:</b> <i>Chưa phát sinh doanh thu</i>']
 
   const lines = [
-    '📊 *BÁO CÁO KINH DOANH HÀNG TUẦN*',
-    `📅 Kỳ báo cáo: *${completedWeek.weekLabel}*`,
-    `👨‍🏫 Giảng viên: *${escapeMarkdown(teacherName)}*`,
+    '📊 <b>BÁO CÁO KINH DOANH HÀNG TUẦN</b>',
+    `📅 Kỳ báo cáo: <b>${escapeTelegramHtml(completedWeek.weekLabel)}</b>`,
+    `👨‍🏫 Giảng viên: <b>${escapeTelegramHtml(teacherName)}</b>`,
     '',
-    '💰 *Hiệu quả tuần qua so với tuần trước:*',
-    `• Doanh thu thực nhận: *${formatVND(curNetRevenue)}* (${revenueGrowth.formattedDelta} so với tuần trước)`,
-    `• Đơn hàng thành công: *${formatCount(curCompletedOrders)}* đơn${orderGrowthSign}`,
-    `• Tỷ lệ chuyển đổi: *${conversionRate.toFixed(1)}%*`,
-    `• Học viên mới đăng ký: *+${formatCount(newStudents)}* học viên`,
+    '💰 <b>Hiệu quả tuần qua so với tuần trước:</b>',
+    `• Doanh thu thực nhận: <b>${formatVND(curNetRevenue)}</b> (${escapeTelegramHtml(revenueGrowth.formattedDelta)} so với tuần trước)`,
+    `• Đơn hàng thành công: <b>${formatCount(curCompletedOrders)}</b> đơn${escapeTelegramHtml(orderGrowthSign)}`,
+    `• Tỷ lệ chuyển đổi: <b>${conversionRate.toFixed(1)}%</b>`,
+    `• Học viên mới đăng ký: <b>+${formatCount(newStudents)}</b> học viên`,
     ...topCoursesSection
   ]
 
@@ -481,9 +471,7 @@ export async function dispatchScheduleReport(
     periodKey
   })
 
-  console.log(
-    `[ReportScheduler] Claim result: type=${schedule.reportType}, status=${claimResult.action}`
-  )
+  console.log(`[ReportScheduler] Claim result: type=${schedule.reportType}, status=${claimResult.action}`)
 
   // 3.1 Handle ALREADY_DELIVERED: advance nextRunAt to subsequent cycle and skip
   if (claimResult.action === 'ALREADY_DELIVERED') {
@@ -561,26 +549,16 @@ export async function dispatchScheduleReport(
   let reportText: string
   try {
     if (schedule.reportType === 'DAILY') {
-      const generated = await generateDailyReportMessage(
-        schedule.teacherId,
-        teacher.username,
-        referenceDate,
-        {
-          skipAi: deliveryOptions?.skipAi,
-          mockAiResponse: deliveryOptions?.mockAiResponse
-        }
-      )
+      const generated = await generateDailyReportMessage(schedule.teacherId, teacher.username, referenceDate, {
+        skipAi: deliveryOptions?.skipAi,
+        mockAiResponse: deliveryOptions?.mockAiResponse
+      })
       reportText = generated.messageText
     } else {
-      const generated = await generateWeeklyReportMessage(
-        schedule.teacherId,
-        teacher.username,
-        referenceDate,
-        {
-          skipAi: deliveryOptions?.skipAi,
-          mockAiResponse: deliveryOptions?.mockAiResponse
-        }
-      )
+      const generated = await generateWeeklyReportMessage(schedule.teacherId, teacher.username, referenceDate, {
+        skipAi: deliveryOptions?.skipAi,
+        mockAiResponse: deliveryOptions?.mockAiResponse
+      })
       reportText = generated.messageText
     }
   } catch (genErr: unknown) {
@@ -632,20 +610,20 @@ export async function dispatchScheduleReport(
     let messageId: number | null = null
 
     if (deliveryOptions?.mockTelegramSender) {
-      const mockResult = await deliveryOptions.mockTelegramSender(
-        telegramAccount.telegramChatId,
-        reportText
-      )
+      const mockResult = await deliveryOptions.mockTelegramSender(telegramAccount.telegramChatId, reportText)
       messageId = mockResult.message_id
     } else {
       const bot = getTelegramBotInstance()
       if (!bot) {
         throw new Error('Telegram Bot instance is not currently active.')
       }
-      const sent = await bot.api.sendMessage(
+      const sent = await safeSendMessageHtml(
+        (chatId, text, options) =>
+          options?.parse_mode
+            ? bot.api.sendMessage(chatId, text, { parse_mode: options.parse_mode })
+            : bot.api.sendMessage(chatId, text),
         Number(telegramAccount.telegramChatId),
-        reportText,
-        { parse_mode: 'Markdown' }
+        reportText
       )
       messageId = sent.message_id
     }
@@ -731,4 +709,3 @@ export async function dispatchScheduleReport(
     }
   }
 }
-

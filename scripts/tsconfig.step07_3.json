@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "noEmit": true },
+  "include": ["../src/**/*", "test_step07_3_acceptance.ts", "test_step07_3_browser_e2e.ts", "audit_step07_3_evidence.ts", "verify_step07_3_checkout.ts", "run_step07_2_isolated_regressions.ts"]
+}

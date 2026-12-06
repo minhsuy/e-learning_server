@@ -1,0 +1,75 @@
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "tmdemy_step0911_test_c6c9048cc44b", schema "public" at "localhost:5432"
+
+21 migrations found in prisma/migrations
+
+Applying migration `20260930120320_init_postgresql`
+Applying migration `20260930122054_finalize_restrict_rules`
+Applying migration `20260930125237_allow_null_order_course_id`
+Applying migration `20261007114016_add_xp_rank_system`
+Applying migration `20261014113500_add_certificate_code`
+Applying migration `20261014135502_add_notification_metadata`
+Applying migration `20261020124421_admin_portal_improvements`
+Applying migration `20261021191500_add_bunny_stream_video_support`
+Applying migration `20261023113802_add_coding_exercise_models`
+Applying migration `20261025025233_add_coding_exercise_completion_and_xp`
+Applying migration `20261025033032_add_lesson_ai_content`
+Applying migration `20261025053515_add_ai_processing_jobs`
+Applying migration `20261026124847_add_transcript_original_and_refined`
+Applying migration `20261104132752_add_telegram_teacher_linking`
+Applying migration `20261106110552_add_telegram_report_schedules`
+Applying migration `20261106143000_add_ai_tutor_models`
+Applying migration `20261116010000_add_sepay_payment_schema`
+Applying migration `20261120194500_add_commission_foundation`
+Applying migration `20261120203000_harden_commission_integrity`
+Applying migration `20261120210000_commission_recognition_coordination_and_invariants`
+Applying migration `20261121220000_add_teacher_payouts_and_ledger_extension`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20260930120320_init_postgresql/
+    └─ migration.sql
+  └─ 20260930122054_finalize_restrict_rules/
+    └─ migration.sql
+  └─ 20260930125237_allow_null_order_course_id/
+    └─ migration.sql
+  └─ 20261007114016_add_xp_rank_system/
+    └─ migration.sql
+  └─ 20261014113500_add_certificate_code/
+    └─ migration.sql
+  └─ 20261014135502_add_notification_metadata/
+    └─ migration.sql
+  └─ 20261020124421_admin_portal_improvements/
+    └─ migration.sql
+  └─ 20261021191500_add_bunny_stream_video_support/
+    └─ migration.sql
+  └─ 20261023113802_add_coding_exercise_models/
+    └─ migration.sql
+  └─ 20261025025233_add_coding_exercise_completion_and_xp/
+    └─ migration.sql
+  └─ 20261025033032_add_lesson_ai_content/
+    └─ migration.sql
+  └─ 20261025053515_add_ai_processing_jobs/
+    └─ migration.sql
+  └─ 20261026124847_add_transcript_original_and_refined/
+    └─ migration.sql
+  └─ 20261104132752_add_telegram_teacher_linking/
+    └─ migration.sql
+  └─ 20261106110552_add_telegram_report_schedules/
+    └─ migration.sql
+  └─ 20261106143000_add_ai_tutor_models/
+    └─ migration.sql
+  └─ 20261116010000_add_sepay_payment_schema/
+    └─ migration.sql
+  └─ 20261120194500_add_commission_foundation/
+    └─ migration.sql
+  └─ 20261120203000_harden_commission_integrity/
+    └─ migration.sql
+  └─ 20261120210000_commission_recognition_coordination_and_invariants/
+    └─ migration.sql
+  └─ 20261121220000_add_teacher_payouts_and_ledger_extension/
+    └─ migration.sql
+      
+All migrations have been successfully applied.

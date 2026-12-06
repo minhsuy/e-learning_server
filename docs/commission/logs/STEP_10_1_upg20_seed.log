@@ -1,0 +1,2 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🗂️ backup and recover secrets: https://dotenvx.com/ops
+PASS [UPGRADE #20] Seeded 2 earnings + 2 ledger entries (earningsSha=48b6dee5f68e..., ledgerSha=942ade80afc2...)

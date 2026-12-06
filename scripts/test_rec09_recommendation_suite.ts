@@ -1,7 +1,11 @@
 import fs from 'fs'
+import http from 'http'
 import path from 'path'
+import express from 'express'
+import jwt from 'jsonwebtoken'
 import { CourseStatus } from '@prisma/client'
 import { prisma } from '../src/config/prisma'
+import recommendationRouter from '../src/routes/recommendation.route'
 import {
   HybridPersonalizedRequest,
   HybridRecommendationResponse,
@@ -132,14 +136,16 @@ async function runTests() {
     top_k: 5
   })
 
+  const similarFirstAuthor = similarResult.data?.recommendations[0]?.course.author as Record<string, unknown> | undefined
   assert(
     1,
-    'Successful similar-course recommendation returns hydrated response',
+    'Successful similar-course recommendation returns hydrated response without exposing author.email',
     similarResult.success === true &&
       similarResult.statusCode === 200 &&
       similarResult.data?.recommendations.length === 1 &&
       similarResult.data.recommendations[0].course.id === secondCourse.id &&
-      typeof similarResult.data.recommendations[0].course.price === 'number',
+      typeof similarResult.data.recommendations[0].course.price === 'number' &&
+      (!similarFirstAuthor || !('email' in similarFirstAuthor)),
     `Result: ${JSON.stringify(similarResult)}`
   )
 
@@ -200,13 +206,17 @@ async function runTests() {
     top_k: 5
   })
 
+  const personalizedFirstAuthor = personalizedResult.data?.recommendations[0]?.course.author as
+    | Record<string, unknown>
+    | undefined
   assert(
     2,
-    'Successful personalized recommendation returns hydrated response',
+    'Successful personalized recommendation returns hydrated response without exposing author.email',
     personalizedResult.success === true &&
       personalizedResult.statusCode === 200 &&
       personalizedResult.data?.recommendations[0].course.id === sampleCourse.id &&
-      personalizedResult.data.strategy_used === 'rich_personalized',
+      personalizedResult.data.strategy_used === 'rich_personalized' &&
+      (!personalizedFirstAuthor || !('email' in personalizedFirstAuthor)),
     `Result: ${JSON.stringify(personalizedResult)}`
   )
 
@@ -618,25 +628,152 @@ async function runTests() {
   )
 
   // =========================================================================
-  // TEST 20: No sensitive data leakage
+  // TEST 20: No sensitive data leakage (API key, host/port, author.email)
   // =========================================================================
   console.log('\n--- TEST 20: No Sensitive Data Leakage ---')
   const errorJson = JSON.stringify(result401)
   const secretKey = 'wrong-key'
+
+  const mockClientConnRefused = new RecommendationMicroserviceClient(
+    { serviceUrl: 'http://127.0.0.1:8000', apiKey: 'key' },
+    async () => {
+      throw new Error('connect ECONNREFUSED 127.0.0.1:8000')
+    }
+  )
+  const serviceConnRefused = new RecommendationService(mockClientConnRefused)
+  const resultConnRefused = await serviceConnRefused.getSimilarCourses({ courseId: sampleCourse.id })
+  const connErrJson = JSON.stringify(resultConnRefused)
+
   assert(
     20,
-    'Error response does not leak internal API key or server credentials',
-    !errorJson.includes(secretKey) && !errorJson.includes('X-API-Key'),
-    `Payload checked: ${errorJson}`
+    'Error responses do not leak API key, internal host/port, and hydrated responses omit author.email',
+    !errorJson.includes(secretKey) &&
+      !errorJson.includes('X-API-Key') &&
+      resultConnRefused.statusCode === 503 &&
+      !connErrJson.includes('127.0.0.1') &&
+      !connErrJson.includes('8000') &&
+      !connErrJson.includes('ECONNREFUSED'),
+    `401 Payload: ${errorJson} | 503 Payload: ${connErrJson}`
   )
 
   // =========================================================================
-  // TEST 21: Real integration smoke test against running REC-08 service
+  // TEST 21: Certificate-only completion & active course filtering in LearnerProfileBuilder
   // =========================================================================
-  console.log('\n--- TEST 21: Live Integration Smoke Test against REC-08 Service ---')
+  console.log('\n--- TEST 21: Certificate-Only Completion & Active Course Filtering ---')
+  const certOnlyCourseId = '11111111-1111-4111-8111-111111111111'
+  const certIssuedAt = new Date('2026-10-15T00:00:00.000Z')
+  const capturedWheres: Array<Record<string, unknown>> = []
+  const mockTx = {
+    enrollment: {
+      findMany: async (args: { where: Record<string, unknown> }) => {
+        capturedWheres.push(args.where)
+        return []
+      }
+    },
+    rating: {
+      findMany: async (args: { where: Record<string, unknown> }) => {
+        capturedWheres.push(args.where)
+        return [{ courseId: certOnlyCourseId, rate: 5 }]
+      }
+    },
+    favoriteCourse: {
+      findMany: async (args: { where: Record<string, unknown> }) => {
+        capturedWheres.push(args.where)
+        return [{ courseId: certOnlyCourseId }]
+      }
+    },
+    certificate: {
+      findMany: async (args: { where: Record<string, unknown> }) => {
+        capturedWheres.push(args.where)
+        return [{ courseId: certOnlyCourseId, issuedAt: certIssuedAt }]
+      }
+    }
+  }
+  const certOnlyProfile = await profileBuilder.build(sampleUserId, undefined, mockTx as never)
+  const certInteraction = certOnlyProfile.interactions.find((i) => i.course_id === certOnlyCourseId)
+  const allFilterApprovedActive = capturedWheres.every((w) => {
+    const courseFilter = w.course as { isDestroyed?: boolean; status?: CourseStatus } | undefined
+    return courseFilter?.isDestroyed === false && courseFilter?.status === CourseStatus.APPROVED
+  })
+
+  assert(
+    21,
+    'Certificate-only course is recorded as COMPLETED (progress=100) and all queries filter APPROVED non-destroyed courses',
+    certOnlyProfile.completed_course_ids.includes(certOnlyCourseId) &&
+      certInteraction?.status === 'COMPLETED' &&
+      certInteraction?.progress === 100 &&
+      certInteraction?.rating === 5 &&
+      certInteraction?.is_favorite === true &&
+      certInteraction?.completed_at === certIssuedAt.toISOString() &&
+      allFilterApprovedActive,
+    `Profile: ${JSON.stringify(certOnlyProfile)} | Wheres: ${JSON.stringify(capturedWheres)}`
+  )
+
+  // =========================================================================
+  // TEST 22: Route preference list validation bounds & Cache-Control header
+  // =========================================================================
+  console.log('\n--- TEST 22: Route Preference Validation Bounds & Cache-Control ---')
+  const app = express()
+  app.use('/api/recommendations', recommendationRouter)
+  const testServer = await new Promise<http.Server>((resolve) => {
+    const srv = app.listen(0, '127.0.0.1', () => resolve(srv))
+  })
+  let routeChecksPassed = false
+  let routeDetails = ''
+  try {
+    const address = testServer.address()
+    const port = typeof address === 'object' && address ? address.port : 0
+    const baseUrl = `http://127.0.0.1:${port}/api/recommendations`
+    const accessSecret = process.env.JWT_SECRECT_ACCESS_TOKEN || ''
+    const validJwt = jwt.sign({ userId: sampleUserId, role: 'user' }, accessSecret, { expiresIn: '5m' })
+
+    // 11 items should be rejected with 400
+    const tooManyCategories = Array.from({ length: 11 }, (_, i) => `Cat${i + 1}`).join(',')
+    const resTooMany = await fetch(
+      `${baseUrl}/personalized?preferred_category_names=${encodeURIComponent(tooManyCategories)}`,
+      { headers: { Authorization: `Bearer ${validJwt}` } }
+    )
+
+    // Item > 100 chars should be rejected with 400
+    const tooLongTopic = 'a'.repeat(101)
+    const resTooLong = await fetch(
+      `${baseUrl}/personalized?preferred_topics=${encodeURIComponent(tooLongTopic)}`,
+      { headers: { Authorization: `Bearer ${validJwt}` } }
+    )
+
+    // Valid token without userId should still receive Cache-Control: private, no-store on 401
+    const noUserIdJwt = jwt.sign({ role: 'user' }, accessSecret, { expiresIn: '5m' })
+    const resCacheCheck = await fetch(`${baseUrl}/personalized`, {
+      headers: { Authorization: `Bearer ${noUserIdJwt}` }
+    })
+    const cacheControl = resCacheCheck.headers.get('cache-control') || ''
+
+    routeChecksPassed =
+      resTooMany.status === 400 &&
+      resTooLong.status === 400 &&
+      resCacheCheck.status === 401 &&
+      cacheControl.toLowerCase().includes('private') &&
+      cacheControl.toLowerCase().includes('no-store')
+
+    routeDetails = `tooMany=${resTooMany.status}, tooLong=${resTooLong.status}, cacheHeader="${cacheControl}" (status=${resCacheCheck.status})`
+  } finally {
+    await new Promise<void>((resolve) => testServer.close(() => resolve()))
+  }
+
+  assert(
+    22,
+    'Route enforces max 10 items / 100 chars on preference lists and sets Cache-Control: private, no-store',
+    routeChecksPassed,
+    routeDetails
+  )
+
+  // =========================================================================
+  // TEST 23: Real integration smoke test against running REC-08 service
+  // =========================================================================
+  console.log('\n--- TEST 23: Live Integration Smoke Test against REC-08 Service ---')
   const liveClient = new RecommendationMicroserviceClient({
-    serviceUrl: 'http://127.0.0.1:8000',
-    apiKey: 'tmdemy-recommendation'
+    serviceUrl: process.env.RECOMMENDATION_SERVICE_URL?.trim() || 'http://127.0.0.1:8000',
+    apiKey: process.env.RECOMMENDATION_API_KEY?.trim() || ''
   })
 
   let liveProbePassed = false
@@ -675,11 +812,15 @@ async function runTests() {
         top_k: 3
       })
 
+      const liveAuthor = endToEndSimilar.data?.recommendations[0]?.course.author as
+        | Record<string, unknown>
+        | undefined
       liveProbePassed =
         realSimilar.recommendations.length > 0 &&
         realPersonalized.recommendations.length > 0 &&
         endToEndSimilar.success === true &&
-        (endToEndSimilar.data?.recommendations.length || 0) > 0
+        (endToEndSimilar.data?.recommendations.length || 0) > 0 &&
+        (!liveAuthor || !('email' in liveAuthor))
 
       liveDetails = `Ready: ${readyRes.ready}, Catalog: ${readyRes.catalog_course_count}, Similar: ${realSimilar.recommendations.length}, Personalized: ${realPersonalized.recommendations.length}, Hydrated: ${endToEndSimilar.data?.recommendations.length}, Latency: ${realSimilar.inference_latency_ms}ms`
     } else {
@@ -691,8 +832,8 @@ async function runTests() {
   }
 
   assert(
-    21,
-    'Live REC-08 Python microservice smoke test (probes, similar, personalized, hydration)',
+    23,
+    'Live REC-08 Python microservice smoke test (probes, similar, personalized, hydration without author.email)',
     liveProbePassed,
     liveDetails
   )
@@ -710,7 +851,7 @@ async function runTests() {
     console.error('SOME TESTS FAILED!')
     process.exit(1)
   } else {
-    console.log('>>> ALL 21 TEST SCENARIOS PASSED PERFECTLY! <<<\n')
+    console.log(`>>> ALL ${results.length} TEST SCENARIOS PASSED PERFECTLY! <<<\n`)
   }
 }
 

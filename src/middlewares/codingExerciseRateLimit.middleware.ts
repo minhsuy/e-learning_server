@@ -2,10 +2,10 @@ import { Request, Response, NextFunction } from 'express'
 
 /**
  * TMDEMY — CODING EXERCISE RATE LIMITING MIDDLEWARE
- * 
+ *
  * In-memory sliding-window rate limiter to protect E2B Cloud Sandbox execution
  * and prevent abuse or resource exhaustion.
- * 
+ *
  * Default limits:
  * - RUN: 10 requests per 60 seconds per user
  * - SUBMIT: 5 requests per 60 seconds per user
@@ -89,21 +89,28 @@ export const runRateLimiter = new SlidingWindowRateLimiter(60000, 10)
 // 5 requests per 60 seconds for SUBMIT
 export const submitRateLimiter = new SlidingWindowRateLimiter(60000, 5)
 
+// 6 requests per 60 seconds for AI MENTOR generation (POST)
+export const aiMentorBurstRateLimiter = new SlidingWindowRateLimiter(60000, 6)
+
+// 30 requests per 60 seconds for AI MENTOR cached read (GET)
+export const aiMentorReadRateLimiter = new SlidingWindowRateLimiter(60000, 30)
+
 /**
- * Middleware factory for applying rate limits to coding exercise endpoints.
+ * Middleware factory for applying per-user sliding-window rate limits to coding exercise endpoints.
  */
 export const createRateLimitMiddleware = (
   limiter: SlidingWindowRateLimiter,
-  actionName: 'run' | 'submit'
+  actionName: 'run' | 'submit' | 'ai-mentor' | 'ai-mentor-read',
+  maxLimit: number
 ) => {
   return (req: Request, res: Response, next: NextFunction): void => {
-    // Resolve user ID from authenticated request; fall back to client IP
-    const user = (req as any).user
-    const key = user?.id || req.ip || 'anonymous'
+    // MNT-04: Resolve authenticated userId first (`verifyAccessToken` sets `req.user.userId`)
+    const user = req.user as { userId?: string; id?: string } | undefined
+    const key = user?.userId || user?.id || req.ip || 'anonymous'
 
     const { allowed, remaining, retryAfterSec } = limiter.check(key)
 
-    res.setHeader('X-RateLimit-Limit', actionName === 'run' ? 10 : 5)
+    res.setHeader('X-RateLimit-Limit', maxLimit)
     res.setHeader('X-RateLimit-Remaining', remaining)
 
     if (!allowed) {
@@ -120,5 +127,7 @@ export const createRateLimitMiddleware = (
   }
 }
 
-export const runCodeRateLimiter = createRateLimitMiddleware(runRateLimiter, 'run')
-export const submitCodeRateLimiter = createRateLimitMiddleware(submitRateLimiter, 'submit')
+export const runCodeRateLimiter = createRateLimitMiddleware(runRateLimiter, 'run', 10)
+export const submitCodeRateLimiter = createRateLimitMiddleware(submitRateLimiter, 'submit', 5)
+export const aiMentorRateLimiter = createRateLimitMiddleware(aiMentorBurstRateLimiter, 'ai-mentor', 6)
+export const getAiMentorFeedbackRateLimiter = createRateLimitMiddleware(aiMentorReadRateLimiter, 'ai-mentor-read', 30)

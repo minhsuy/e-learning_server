@@ -24,7 +24,7 @@ export const deleteCategoryController = asyncHandler(async (req: Request, res: R
 })
 
 // update category
-export const updateCategoryController = asyncHandler(async (req: Request, res: Response): Promise<any> => {
+export const updateCategoryController = asyncHandler(async (req: Request<{ id: string }>, res: Response): Promise<any> => {
   const { id } = req.params
   const result = await updateCategoryService({ id, payload: req.body })
   return res.status(result.success ? 200 : (result.statusCode ?? 400)).json(result)

@@ -1,12 +1,12 @@
 import { z } from 'zod'
-import { EOrderStatus } from '~/types/enum'
+import { EOrderStatus, EPaymentMethod } from '~/types/enum'
 
 /**
  * TMDEMY — ZOD APPLICATION DOMAIN MODEL: ORDER
- * 
+ *
  * Single Source of Truth for Order domain validation and types at Application Layer.
  * Conforms to ADR docs/architecture/application-model-design.md
- * 
+ *
  * Physical Database constraints: prisma/schema.prisma
  * Legacy Mongoose Model: src/models/legacy/order.legacy.model.ts
  */
@@ -52,12 +52,18 @@ export const orderBaseSchema = z.object({
   couponId: z.string().uuid().nullable().optional(),
   courseId: z.string().uuid().nullable().optional(), // Nullable to safely support 3 legacy orphan orders
   userId: z.string().uuid(),
-  status: z.preprocess(
-    (val) => (typeof val === 'string' ? val.toLowerCase() : val),
-    z.nativeEnum(EOrderStatus)
-  ).default(EOrderStatus.PENDING),
+  status: z
+    .preprocess((val) => (typeof val === 'string' ? val.toLowerCase() : val), z.nativeEnum(EOrderStatus))
+    .default(EOrderStatus.PENDING),
   rejectedReason: z.string().nullable().optional(),
   rejectedAt: z.date().nullable().optional(),
+  paymentMethod: z
+    .preprocess((val) => (typeof val === 'string' ? val.toLowerCase() : val), z.nativeEnum(EPaymentMethod))
+    .nullable()
+    .optional(),
+  paymentCode: z.string().max(50).nullable().optional(),
+  paidAt: z.date().nullable().optional(),
+  expiresAt: z.date().nullable().optional(),
   createdAt: z.date(),
   updatedAt: z.date()
 })
@@ -104,5 +110,34 @@ export type OrderCouponCompact = z.infer<typeof orderCouponCompactSchema>
 export type OrderUserCompact = z.infer<typeof orderUserCompactSchema>
 export type CreateOrderInput = z.infer<typeof createOrderInputSchema>
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusInputSchema>
+
+// Existing list contract, extended with bounded management filters.
+export const orderListQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).max(1000000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(10),
+    status: z.preprocess(
+      (v) => (typeof v === 'string' ? v.toLowerCase() || undefined : v),
+      z.nativeEnum(EOrderStatus).optional()
+    ),
+    search: z.string().trim().max(200).optional(),
+    sortBy: z.enum(['createdAt', 'updatedAt', 'total', 'paidAt']).default('createdAt'),
+    sortOrder: z.enum(['asc', 'desc']).default('desc'),
+    paymentMethod: z.enum(['sepay_bank_transfer', 'manual_bank_transfer', 'free', 'legacy_unknown']).optional(),
+    courseId: z.string().uuid().optional(),
+    createdFrom: z.string().datetime({ offset: true }).optional(),
+    createdTo: z.string().datetime({ offset: true }).optional(),
+    paidFrom: z.string().datetime({ offset: true }).optional(),
+    paidTo: z.string().datetime({ offset: true }).optional()
+  })
+  .refine((v) => !v.createdFrom || !v.createdTo || new Date(v.createdFrom) <= new Date(v.createdTo), {
+    message: 'createdFrom must not be after createdTo',
+    path: ['createdTo']
+  })
+  .refine((v) => !v.paidFrom || !v.paidTo || new Date(v.paidFrom) <= new Date(v.paidTo), {
+    message: 'paidFrom must not be after paidTo',
+    path: ['paidTo']
+  })
+export type OrderListQuery = z.infer<typeof orderListQuerySchema>
 export type OrderPublicResponse = z.infer<typeof orderPublicSchema>
 export type OrderWithRelations = z.infer<typeof orderWithRelationsSchema>

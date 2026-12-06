@@ -1,0 +1,54 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  suppress all logs with { quiet: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  specify custom .env file path with { path: '/custom/path/.env' }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🗂️ backup and recover secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔄 add secrets lifecycle management: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 📡 add observability to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 📡 add observability to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🗂️ backup and recover secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ✅ audit secrets and track compliance: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  write to custom object with { processEnv: myObject }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+(node:21604) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+📡 Authenticated user 4cf87ba0-877e-40b9-95ee-80060a778d91 connected on socket z-5XIBXCeYTE2QU-AAAB
+prisma:error 
+Invalid `prisma.order.updateMany()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+PASS 01 two concurrent manual approvals fulfill exactly once
+PASS 02 repeated approval preserves progress and all durable effects
+PASS 03 completed -> pending denied
+PASS 03 completed -> rejected denied
+PASS 04 pending rejection retained, idempotent and cannot reopen
+prisma:error 
+Invalid `prisma.course.update()` invocation:
+
+
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "22003", message: "integer out of range", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+PASS 05 fulfillment failure rolls Order/coupon/enrollment back together
+PASS 06 SePay manual completed denied
+PASS 06 SePay manual rejected denied
+PASS 06 SePay manual pending denied
+PASS 07 isolated authenticated receipt creates actual successful payment history
+Socket z-5XIBXCeYTE2QU-AAAB (user 4cf87ba0-877e-40b9-95ee-80060a778d91) joined room 0ad55ec0-cebc-464b-86fa-97dcdc3b13bc
+PASS 08 manual revocation preserves all financial history and historical sold
+Socket z-5XIBXCeYTE2QU-AAAB (user 4cf87ba0-877e-40b9-95ee-80060a778d91) joined room b47424da-a667-415d-8dbe-9fec454ef465
+PASS 08 sepay revocation preserves all financial history and historical sold
+PASS 09 revoked student denied protected TEXT/video; progress cannot resurrect access
+PASS 10 revoked completed purchases cannot be bought or manually fulfilled again
+PASS 11 free automatic checkout stays completed and revocation retains history
+PASS 12 relational Teacher scoping includes 101 courses, filters before stable pagination
+PASS 13 management filters and read-only DTO privacy validate fail closed
+PASS 14 mapped Teacher course filters uppercase/lowercase, pagination and zero teacher
+User 4cf87ba0-877e-40b9-95ee-80060a778d91 disconnected (socket z-5XIBXCeYTE2QU-AAAB)
+PASS 15 exact fixture cleanup restores pre-suite financial snapshot
+STEP081 RESULT 19 passed; 0 failed

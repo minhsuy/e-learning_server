@@ -1,0 +1,38 @@
+  // Management filters and pagination run on the server, across every owned course.
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadOrders() {
+      setIsLoading(true);
+      setIsError(false);
+      try {
+        let createdFrom: string | undefined;
+        let createdTo: string | undefined;
+        if (selectedMonth !== 'all') {
+          const [year, month] = selectedMonth.split('-').map(Number);
+          createdFrom = new Date(year, month - 1, 1).toISOString();
+          createdTo = new Date(new Date(year, month, 1).getTime() - 1).toISOString();
+        }
+        const response = await orderService.getTeacherOrders({
+          page, limit: pageSize,
+          search: debouncedSearch.trim() || undefined,
+          status: statusFilter === 'all' ? undefined : statusFilter,
+          courseId: selectedCourseId === 'all' ? undefined : selectedCourseId,
+          createdFrom, createdTo, sortBy: 'createdAt', sortOrder: 'desc',
+        }, { signal: controller.signal });
+        if (!response.success) throw new Error(response.message || 'Không thể tải đơn hàng.');
+        if (!controller.signal.aborted) {
+          setAllOrders(response.data.orders);
+          setServerPagination(response.data.pagination);
+        }
+      } catch (error: unknown) {
+        if (!controller.signal.aborted) {
+          setIsError(true);
+          setErrorMessage(error instanceof Error ? error.message : 'Không thể tải đơn hàng.');
+          setAllOrders([]);
+        }
+      } finally { if (!controller.signal.aborted) setIsLoading(false); }
+    }
+    void loadOrders();
+    return () => controller.abort();
+  }, [reloadKey, page, selectedMonth, selectedCourseId, statusFilter, debouncedSearch]);
+

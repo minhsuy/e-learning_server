@@ -1,0 +1,15 @@
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "tmdemy_step101_upg_c6c9048cc44b", schema "public" at "localhost:5432"
+
+21 migrations found in prisma/migrations
+
+Applying migration `20261121220000_add_teacher_payouts_and_ledger_extension`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261121220000_add_teacher_payouts_and_ledger_extension/
+    └─ migration.sql
+      
+All migrations have been successfully applied.

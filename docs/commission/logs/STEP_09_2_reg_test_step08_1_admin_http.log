@@ -1,0 +1,153 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent building .env in docker: https://dotenvx.com/prebuild
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔄 add secrets lifecycle management: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  suppress all logs with { quiet: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🛠️  run anywhere with `dotenvx run -- yourcommand`
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔄 add secrets lifecycle management: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ✅ audit secrets and track compliance: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  load multiple .env files with { path: ['.env.local', '.env'] }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  write to custom object with { processEnv: myObject }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+(node:26096) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  suppress all logs with { quiet: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 📡 add observability to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+===============================================================
+       TMDEMY ADMIN PORTAL API IMPROVEMENTS TEST SUITE         
+===============================================================
+✓ Admin User: Isolated regression fixture (c55de839-f059-519c-8820-b16aa17fb9c3)
+✓ Student User: Isolated regression fixture (02e8e13a-dab2-5fb6-a14f-933ac125edca)
+
+--- [BE-F9.11-001] Financial Statistics API ---
+  [PASS] 401 on unauthenticated request
+  [PASS] 403 on non-admin role request
+resDefault status: 200 body: {
+  success: true,
+  message: 'Lấy thống kê tài chính thành công',
+  data: {
+    grossRevenue: 100000,
+    netRevenue: 100000,
+    totalOrders: 3,
+    completedOrders: 1,
+    pendingOrders: 2,
+    rejectedOrders: 0,
+    averageOrderValue: 100000,
+    revenueByMonth: [ [Object] ],
+    paidOrders: 1,
+    freeOrders: 0,
+    totalDiscount: 0,
+    reporting: {
+      timeBasis: 'createdAt',
+      timezone: 'Asia/Ho_Chi_Minh',
+      startDate: null,
+      endDate: null,
+      granularity: 'month',
+      legacyEstimatedOrders: 0,
+      undatedLegacyOrders: 0
+    },
+    methodBreakdown: [ [Object] ],
+    revenueTimeline: [ [Object] ]
+  }
+}
+  [PASS] Response success is true
+  [PASS] grossRevenue is number
+  [PASS] netRevenue is number
+  [PASS] totalOrders is number
+  [PASS] completedOrders is number
+  [PASS] pendingOrders is number
+  [PASS] rejectedOrders is number
+  [PASS] revenueByMonth is array
+    Total Orders: 3, Completed: 1, Revenue: 100000
+  [PASS] 200 OK with timeRange=30days
+
+--- [BE-F9.11-002] Course Rejection Reason ---
+[Notification Socket.IO Dispatch Error]: Error: Socket.IO not initialized!
+    at getIO (D:\e-learning-project\e-learning_server\src\socket\initSocket.ts:247:18)
+    at pushNotificationService (D:\e-learning-project\e-learning_server\src\services\notification.service.ts:214:16)
+    at async updateCourseStatusForTeacherService (D:\e-learning-project\e-learning_server\src\services\admin.service.ts:536:7)
+    at async <anonymous> (D:\e-learning-project\e-learning_server\src\controller\admin.controller.ts:98:20)
+  [PASS] 200 OK updating course status to rejected
+  [PASS] Course status is rejected
+  [PASS] rejectionReason returned in response
+  [PASS] rejectionReason persisted in PostgreSQL
+    ✓ Restored course f0dde7bb-1bf6-5602-a489-cd324132c68a back to original status APPROVED
+
+--- [BE-F9.11-003] Comment Moderation ---
+  [PASS] 200 OK changing comment status to HIDDEN
+  [PASS] Comment status updated to HIDDEN
+  [PASS] moderationNote returned in response
+  [PASS] 200 OK listing comments with ?status=hidden
+  [PASS] Hidden comment is returned when filtered by ?status=hidden
+  [PASS] Hidden comment is EXCLUDED from lesson classroom response
+  [PASS] 200 OK restoring comment to APPROVED
+
+--- [BE-F9.11-004] Category Course Count ---
+  [PASS] 200 OK fetching categories
+  [PASS] Categories list returned
+  [PASS] courseCount is number (first category: Isolated category has 0 courses)
+  [PASS] 200 OK fetching category detail for isolated-category-ec62ef84-35f1-40ff-b265-ed01ee4db289
+  [PASS] courseCount is present in detail: 0
+
+--- [BE-F9.11-005] Coupon Platform Analytics ---
+  [PASS] 200 OK fetching coupon statistics at /api/coupons/admin/statistics
+  [PASS] Response success is true
+  [PASS] totalCoupons is number
+  [PASS] activeCoupons is number
+  [PASS] expiredCoupons is number
+  [PASS] disabledCoupons is number
+  [PASS] totalUsageCount is number
+  [PASS] totalDiscountAmount is number
+    Total Coupons: 0, Active: 0, Total Used: 0
+  [PASS] 200 OK on alias route /api/admin/coupons/statistics
+
+--- [BE-F9.11-006] Order Rejection Lifecycle ---
+  [PASS] 200 OK updating order status to rejected
+  [PASS] Order status is rejected
+  [PASS] rejectedReason returned in response
+  [PASS] rejectedAt timestamp is populated
+  [PASS] ORDER IS RETAINED IN DATABASE (NOT DELETED!)
+  [PASS] Database record has status REJECTED
+  [PASS] rejectedReason is persisted
+  [PASS] 200 OK querying /api/orders?status=rejected
+  [PASS] Rejected order is retrieved by ?status=rejected filter
+    ✓ Restored order 8b67328d-8166-4a0e-89a6-f86b12d76fed back to original status PENDING
+
+--- [BE-F9.11-007] Admin Dashboard Summary ---
+  [PASS] 200 OK fetching /api/admin/dashboard/summary
+  [PASS] Response success is true
+  [PASS] counts.totalUsers is number
+  [PASS] counts.totalStudents is number
+  [PASS] counts.totalTeachers is number
+  [PASS] counts.totalAdmins is number
+  [PASS] counts.totalCourses is number
+  [PASS] counts.pendingCourses is number
+  [PASS] counts.approvedCourses is number
+  [PASS] counts.rejectedCourses is number
+  [PASS] counts.totalOrders is number
+  [PASS] counts.totalComments is number
+  [PASS] financials.totalRevenue is number
+  [PASS] financials.conversionRate is number
+  [PASS] pendingTasks is array
+  [PASS] recentUsers is array
+    Dashboard summary metrics: Users=5, Courses=2, Orders=3, Revenue=100000
+
+--- [BE-F9.11-008] Server-side Self-Lockout Protection ---
+  [PASS] 400 Bad Request when admin tries to lock own account
+  [PASS] Error code is SELF_LOCK_BLOCKED
+    Message: "Không thể tự khóa hoặc thay đổi vai trò của chính tài khoản quản trị đang đăng nhập"
+  [PASS] 400 Bad Request when admin tries to demote own role
+  [PASS] Error code is SELF_DEMOTE_BLOCKED
+    Message: "Không thể tự khóa hoặc thay đổi vai trò của chính tài khoản quản trị đang đăng nhập"
+  [PASS] 400 Bad Request on PUT /api/admin/users/:id self-lock attempt
+
+===============================================================
+TEST SUITE RESULTS: 66/66 TESTS PASSED (100%)
+===============================================================

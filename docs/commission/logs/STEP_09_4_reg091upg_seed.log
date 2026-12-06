@@ -1,0 +1,4 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔄 add secrets lifecycle management: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+[SAFETY] Verified isolated upgrade DB via SELECT current_database(): tmdemy_step091_upg_368d855f96ab
+PASS [UPGRADE] Seeded 17-migration baseline fixture (tablesSha256=7b05cfd711d72ddc..., analyticsSha256=8be5ccb544bf100f...)

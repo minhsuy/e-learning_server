@@ -21,8 +21,14 @@ export const createCourseValidator = [
     .withMessage('Invalid category id'),
 
   body('type').optional({ checkFalsy: true }).isIn(Object.values(CourseType)).withMessage('Invalid course type'),
-  body('price').optional({ checkFalsy: true }).isFloat({ min: 0 }).withMessage('Price must be >= 0'),
-  body('old_price').optional({ checkFalsy: true }).isFloat({ min: 0 }).withMessage('Old price must be >= 0'),
+  body('price')
+    .optional({ checkFalsy: true })
+    .isInt({ min: 0, max: 9999999999 })
+    .withMessage('Price must be a non-negative whole VND integer'),
+  body('old_price')
+    .optional({ checkFalsy: true })
+    .isInt({ min: 0, max: 9999999999 })
+    .withMessage('Old price must be a non-negative whole VND integer'),
 
   body('level').optional({ checkFalsy: true }).isIn(Object.values(CourseLevel)).withMessage('Invalid course level'),
 
@@ -64,16 +70,8 @@ export const listPublicCoursesValidator = [
     .optional()
     .isIn(['lt-5', '5-15', 'gt-15'])
     .withMessage('durationRange must be lt-5, 5-15, or gt-15'),
-  query('durationMin')
-    .optional()
-    .isFloat({ min: 0 })
-    .withMessage('durationMin must be >= 0')
-    .toFloat(),
-  query('durationMax')
-    .optional()
-    .isFloat({ min: 0 })
-    .withMessage('durationMax must be >= 0')
-    .toFloat(),
+  query('durationMin').optional().isFloat({ min: 0 }).withMessage('durationMin must be >= 0').toFloat(),
+  query('durationMax').optional().isFloat({ min: 0 }).withMessage('durationMax must be >= 0').toFloat(),
 
   query('sortBy').optional().isString(),
   query('sortOrder').optional().isIn(['asc', 'desc']).withMessage('sortOrder must be asc or desc'),
@@ -119,9 +117,15 @@ export const updateCourseValidator = [
 
   body('type').optional({ checkFalsy: true }).isIn(Object.values(CourseType)).withMessage('Invalid course type'),
 
-  body('price').optional({ checkFalsy: true }).isFloat({ min: 0 }).withMessage('Price must be >= 0'),
+  body('price')
+    .optional({ checkFalsy: true })
+    .isInt({ min: 0, max: 9999999999 })
+    .withMessage('Price must be a non-negative whole VND integer'),
 
-  body('old_price').optional({ checkFalsy: true }).isFloat({ min: 0 }).withMessage('Old price must be >= 0'),
+  body('old_price')
+    .optional({ checkFalsy: true })
+    .isInt({ min: 0, max: 9999999999 })
+    .withMessage('Old price must be a non-negative whole VND integer'),
 
   body('level').optional({ checkFalsy: true }).isIn(Object.values(CourseLevel)).withMessage('Invalid course level'),
 
@@ -142,11 +146,7 @@ export const updateCourseValidator = [
 ]
 
 export const courseIdValidator = [
-  param('id')
-    .notEmpty()
-    .withMessage('Course ID is required')
-    .custom(validateUUIDParam)
-    .withMessage('Invalid course ID')
+  param('id').notEmpty().withMessage('Course ID is required').custom(validateUUIDParam).withMessage('Invalid course ID')
 ]
 
 export const updateCourseByAdminValidator = [
@@ -181,9 +181,15 @@ export const updateCourseByAdminValidator = [
 
   body('type').optional({ checkFalsy: true }).isIn(Object.values(CourseType)).withMessage('Invalid course type'),
 
-  body('price').optional({ checkFalsy: true }).isFloat({ min: 0 }).withMessage('Price must be >= 0'),
+  body('price')
+    .optional({ checkFalsy: true })
+    .isInt({ min: 0, max: 9999999999 })
+    .withMessage('Price must be a non-negative whole VND integer'),
 
-  body('old_price').optional({ checkFalsy: true }).isFloat({ min: 0 }).withMessage('Old price must be >= 0'),
+  body('old_price')
+    .optional({ checkFalsy: true })
+    .isInt({ min: 0, max: 9999999999 })
+    .withMessage('Old price must be a non-negative whole VND integer'),
 
   body('level').optional({ checkFalsy: true }).isIn(Object.values(CourseLevel)).withMessage('Invalid course level'),
 
@@ -221,9 +227,5 @@ export const updateCourseStatusValidator = [
     .isString()
     .withMessage('Rejection reason must be a string'),
 
-  body('reason')
-    .optional({ checkFalsy: true, nullable: true })
-    .isString()
-    .withMessage('Reason must be a string')
+  body('reason').optional({ checkFalsy: true, nullable: true }).isString().withMessage('Reason must be a string')
 ]
-

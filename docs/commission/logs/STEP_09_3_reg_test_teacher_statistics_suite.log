@@ -1,0 +1,165 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  write to custom object with { processEnv: myObject }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent building .env in docker: https://dotenvx.com/prebuild
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  suppress all logs with { quiet: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  specify custom .env file path with { path: '/custom/path/.env' }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🛠️  run anywhere with `dotenvx run -- yourcommand`
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  write to custom object with { processEnv: myObject }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔄 add secrets lifecycle management: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 📡 add observability to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
+
+===============================================================
+🧪 TMDEMY: TEACHER STATISTICS API COMPREHENSIVE TEST SUITE
+===============================================================
+
+Test server running at http://localhost:3995
+
+--- Step 1: Discover Test Fixtures ---
+  ✅ [PASS] Found at least 2 active teachers in database
+  ✅ [PASS] Found student user in database
+Teacher A ID: 13608f92-8acf-53e3-adcb-0d832e9cb1d4
+Teacher B ID: 6dd1ccd9-420b-5c6d-8322-75223e67e549
+Course A ID: f0dde7bb-1bf6-5602-a489-cd324132c68a
+Course B ID: 4e817f36-f3ec-4ce5-923a-3fa4103a8e99
+
+--- Test Requirement 1 & 4: Overview Statistics ---
+  ✅ [PASS] GET /api/teacher/statistics/overview returns 200 OK
+  ✅ [PASS] Response has success: true
+  ✅ [PASS] data.courses.total is a number
+  ✅ [PASS] data.courses.approved is a number
+  ✅ [PASS] data.students.totalStudents is a number
+  ✅ [PASS] data.students.totalEnrollments is a number
+  ✅ [PASS] data.revenue.totalRevenue is a number
+  ✅ [PASS] data.revenue.totalOrders is a number
+  ✅ [PASS] data.revenue.currency is "VND"
+  ✅ [PASS] data.engagement.averageRating is a number
+  ✅ [PASS] data.engagement.totalReviews is a number
+  ✅ [PASS] data.engagement.certificatesIssued is a number
+
+--- Test Requirement 2: Courses Statistics & Ownership ---
+  ✅ [PASS] GET /api/teacher/statistics/courses returns 200 OK
+  ✅ [PASS] data.courses is an array
+  ✅ [PASS] All courses in Teacher A list belong strictly to Teacher A
+
+--- Test Requirement 3 & 4: Authorization & Course ID Ownership ---
+  ✅ [PASS] Teacher A requesting statistics with Teacher B courseId returns 403 Forbidden
+  ✅ [PASS] Teacher A requesting enrollments with Teacher B courseId returns 403 Forbidden
+  ✅ [PASS] Teacher A requesting learning stats with Teacher B courseId returns 403 Forbidden
+
+--- Test Requirement 5: Non-Teacher Role Protection ---
+  ✅ [PASS] Student token calling teacher statistics returns 403 Forbidden
+
+--- Test Requirement 6: Token Verification ---
+  ✅ [PASS] Request without token returns 401 Unauthorized
+  ✅ [PASS] Request with invalid token returns 401 Unauthorized
+
+--- Test Requirement 7 & 8: Revenue Periods & Completed Status ---
+  ✅ [PASS] GET /api/teacher/statistics/revenue?period=30days returns 200
+  ✅ [PASS] Revenue response contains summary
+  ✅ [PASS] Revenue response contains timeline array
+  ✅ [PASS] GET /api/teacher/statistics/revenue?period=12months returns 200
+
+--- Test Requirement 10: Custom Date Range Calculation ---
+  ✅ [PASS] Custom period with valid startDate & endDate returns 200
+  ✅ [PASS] Custom period query succeeded
+  ✅ [PASS] Custom period with startDate > endDate returns 400 Bad Request
+
+--- Test Requirement 9 & 11: Zero-Division & Metric Integrity ---
+  ✅ [PASS] Course Isolated regression course completionRate is not NaN
+  ✅ [PASS] Course Isolated regression course completionRate is finite
+  ✅ [PASS] Course Isolated regression course averageProgress is not NaN
+  ✅ [PASS] Course Isolated regression course averageRating is not NaN
+
+--- Test Requirement: Enrollment Statistics Endpoint ---
+  ✅ [PASS] GET /api/teacher/statistics/enrollments returns 200
+  ✅ [PASS] enrollments statusSummary.total is a number
+  ✅ [PASS] enrollments timeline is an array
+  ✅ [PASS] enrollments recentEnrollments is an array
+
+--- Test Requirement: Learning Statistics Endpoint ---
+  ✅ [PASS] GET /api/teacher/statistics/learning returns 200
+  ✅ [PASS] averageProgress is a number
+  ✅ [PASS] progress completionRate is not NaN
+  ✅ [PASS] totalQuizzes is a number
+  ✅ [PASS] quiz passRate is not NaN
+
+--- Test Requirement 12: Teacher with Zero Data ---
+  ✅ [PASS] Teacher with zero data receives 200 OK
+  ✅ [PASS] Zero teacher has total courses = 0
+  ✅ [PASS] Zero teacher has total revenue = 0
+  ✅ [PASS] Zero teacher has total students = 0
+  ✅ [PASS] Zero teacher has averageRating = 0
+  ✅ [PASS] Zero teacher learning stats returns 200 OK
+  ✅ [PASS] Zero teacher quiz passRate is 0
+  ✅ [PASS] Zero teacher avg score is 0
+
+--- Test Requirement 13: Course Performance Snapshot API ---
+  ✅ [PASS] GET /api/teacher/statistics/course-performance/:courseId returns 200 for owner
+  ✅ [PASS] Performance response has success: true
+  ✅ [PASS] data.course.id matches requested courseId
+  ✅ [PASS] data.course.price is serialized as number
+  ✅ [PASS] data.course.oldPrice is serialized as number
+  ✅ [PASS] revenue.totalRevenue is a number
+  ✅ [PASS] revenue.completedOrders is a number
+  ✅ [PASS] revenue.averageOrderValue is a number
+  ✅ [PASS] revenue.averageOrderValue is not NaN
+  ✅ [PASS] revenue.currency is "VND"
+  ✅ [PASS] students.totalStudents is a number
+  ✅ [PASS] students.activeStudents is a number
+  ✅ [PASS] students.completedStudents is a number
+  ✅ [PASS] students.completionRate is a number
+  ✅ [PASS] students.completionRate is not NaN
+  ✅ [PASS] students.averageProgress is a number
+  ✅ [PASS] engagement.averageRating is a number
+  ✅ [PASS] engagement.totalReviews is a number
+  ✅ [PASS] engagement contains ratingDistribution
+  ✅ [PASS] ratingDistribution contains all 1..5 star keys
+  ✅ [PASS] certificatesIssued is a number
+  ✅ [PASS] certificateRate is not NaN
+  ✅ [PASS] curriculum.totalChapters is a number
+  ✅ [PASS] curriculum.totalLessons is a number
+  ✅ [PASS] curriculum.totalDuration is a number
+  ✅ [PASS] quizzes.summary.totalQuizzes is a number
+  ✅ [PASS] quizzes.summary.totalSubmissions is a number
+  ✅ [PASS] quizzes.summary.averageScore is not NaN
+  ✅ [PASS] quizzes.summary.passRate is not NaN
+  ✅ [PASS] quizzes.items is an array
+  ✅ [PASS] data.lessonsFunnel is an array
+  ✅ [PASS] First lesson in funnel has dropOffFromPrevious = 0
+  ✅ [PASS] First lesson completionRate is not NaN
+  ✅ [PASS] Lesson Isolated text completionRate is not NaN
+  ✅ [PASS] Lesson Isolated text dropOffFromPrevious is not NaN
+  ✅ [PASS] Lesson Isolated text dropOffFromPrevious is finite
+  ✅ [PASS] Lesson Isolated text includes chapter info
+  ✅ [PASS] Teacher A accessing Teacher B course returns 403 Forbidden
+  ✅ [PASS] Forbidden message is exact
+  ✅ [PASS] Student accessing course-performance returns 403 Forbidden
+  ✅ [PASS] No token accessing course-performance returns 401 Unauthorized
+  ✅ [PASS] Invalid course UUID returns 400 Bad Request
+  ✅ [PASS] Non-existent course UUID returns 404 Not Found
+  ✅ [PASS] Destroyed course returns 404 Not Found
+  ✅ [PASS] Zero-data course returns 200 OK
+  ✅ [PASS] Zero-data course has totalRevenue = 0
+  ✅ [PASS] Zero-data course has totalStudents = 0
+  ✅ [PASS] Zero-data course has completionRate = 0 (no NaN)
+  ✅ [PASS] Zero-data course has averageRating = 0
+  ✅ [PASS] Zero-data course has totalQuizzes = 0
+  ✅ [PASS] Zero-data course has empty lessonsFunnel
+
+===============================================================
+📊 TEST SUMMARY
+===============================================================
+Total Tests: 102
+Passed:      102
+Failed:      0
+
+🎉 ALL 12 MANDATORY TEST REQUIREMENTS PASSED WITH 100% SUCCESS!

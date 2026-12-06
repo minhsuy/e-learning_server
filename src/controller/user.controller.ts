@@ -9,6 +9,7 @@ import {
   getAccessTokenService,
   getListTeachersService,
   getMeService,
+  getPublicUserProfileService,
   loginUserService,
   loginWithGoogleService,
   logoutUserService,
@@ -187,12 +188,22 @@ export const changePasswordController = asyncHandler(async (req: Request, res: R
   return res.status(200).json(result)
 })
 
-// get user detail
+// get user detail (admin)
 export const getUserDetailController = asyncHandler(async (req: Request, res: Response): Promise<any> => {
   const { id } = req.params
   const result = await getUserDetailService({ id } as any)
   if (!result.success) {
     return res.status(404).json(result)
+  }
+  return res.status(200).json(result)
+})
+
+// get public user profile (PII-free, safe for unauthenticated requests)
+export const getPublicUserProfileController = asyncHandler(async (req: Request, res: Response): Promise<any> => {
+  const { id } = req.params
+  const result = await getPublicUserProfileService({ id: String(id) })
+  if (!result.success) {
+    return res.status(result.statusCode || 404).json(result)
   }
   return res.status(200).json(result)
 })

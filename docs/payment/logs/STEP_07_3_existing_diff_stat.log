@@ -1,0 +1,12 @@
+49	2	.env.example
+210	17	prisma/schema.prisma
+4	3	scripts/test_real_ai_e2e.ts
+1	1	scripts/test_step7e_real_e2e_lifecycle.ts
+1	1	src/config/ai.config.ts
+13	28	src/index.ts
+8	1	src/models/order.model.ts
+10	6	src/repositories/coupon.repository.ts
+3	0	src/routes/index.route.ts
+8	0	src/services/aiProcessing.service.ts
+31	5	src/services/order.service.ts
+20	0	src/types/enum.ts

@@ -1,0 +1,41 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  specify custom .env file path with { path: '/custom/path/.env' }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  write to custom object with { processEnv: myObject }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔄 add secrets lifecycle management: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  specify custom .env file path with { path: '/custom/path/.env' }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  specify custom .env file path with { path: '/custom/path/.env' }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🛠️  run anywhere with `dotenvx run -- yourcommand`
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🛠️  run anywhere with `dotenvx run -- yourcommand`
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🛠️  run anywhere with `dotenvx run -- yourcommand`
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ✅ audit secrets and track compliance: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔄 add secrets lifecycle management: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔄 add secrets lifecycle management: https://dotenvx.com/ops
+=== STEP 10.2 TEACHER & ADMIN PAYOUT HTTP API SUITE (DB: tmdemy_step102_test_c6c9048cc44b) ===
+PASS [STEP10.2] 1. Auth & RBAC: 401 unauthenticated, 403 USER/wrong-role/INACTIVE TEACHER/INACTIVE ADMIN, Cache-Control: no-store on all responses
+PASS [STEP10.2] 2. Zod .strict() validation, whole-VND string enforcement & route precedence (/payouts/summary never collides with /:id)
+{"component":"commission","event":"commission_recognized","orderId":"9131d142-17d8-44d1-9cb7-eaf50e0abc8d","paymentTransactionId":"658340f6-c906-4941-a66c-a22d72f2ca5c","earningId":"fde19caa-b29d-4af9-b7b4-db9547d81640","policyVersion":1,"outcome":"PENDING","durationMs":55}
+{"component":"commission","event":"commission_recognized","orderId":"e1af037e-327e-4f35-9f3d-62f564d1a8a5","paymentTransactionId":"aa463c8c-47be-4734-97d0-3e4666c6b1b5","earningId":"b75316b5-3e5f-4c0c-804e-a9ffd5f06750","policyVersion":1,"outcome":"PENDING","durationMs":23}
+{"component":"commission","event":"earning_released","earningId":"fde19caa-b29d-4af9-b7b4-db9547d81640","teacherId":"c20f0bda-77ea-4973-8dc7-105e06674b96","outcome":"RELEASED","durationMs":9,"releaseDelayMs":77}
+{"component":"commission","event":"payout_requested","payoutId":"2ef58e55-a95d-49cc-a1d0-fa8c4321252d","teacherId":"c20f0bda-77ea-4973-8dc7-105e06674b96","outcome":"REQUESTED","durationMs":11}
+{"component":"commission","event":"payout_canceled","payoutId":"2ef58e55-a95d-49cc-a1d0-fa8c4321252d","teacherId":"c20f0bda-77ea-4973-8dc7-105e06674b96","outcome":"CANCELED","durationMs":11}
+PASS [STEP10.2] 3. Teacher HTTP lifecycle: POST /api/teacher/payouts (201), cross-teacher GET/cancel 403, detail + ledger, POST /cancel (200) -> 409 on re-cancel
+{"component":"commission","event":"payout_requested","payoutId":"2fdb0cc6-f90c-49d1-8d56-ef023f0fe7fb","teacherId":"c20f0bda-77ea-4973-8dc7-105e06674b96","outcome":"REQUESTED","durationMs":9}
+{"component":"commission","event":"payout_approved","payoutId":"2fdb0cc6-f90c-49d1-8d56-ef023f0fe7fb","teacherId":"c20f0bda-77ea-4973-8dc7-105e06674b96","outcome":"APPROVED","durationMs":7}
+{"component":"commission","event":"payout_rejected","payoutId":"2fdb0cc6-f90c-49d1-8d56-ef023f0fe7fb","teacherId":"c20f0bda-77ea-4973-8dc7-105e06674b96","outcome":"REJECTED","durationMs":12}
+PASS [STEP10.2] 4. Admin HTTP review lifecycle: GET list/detail -> POST /approve (200) -> blocks teacher cancel (409) -> POST /reject (200, restores available)
+{"component":"commission","event":"payout_requested","payoutId":"9e40fa3a-012e-49c5-a9f4-668fdff4f072","teacherId":"c20f0bda-77ea-4973-8dc7-105e06674b96","outcome":"REQUESTED","durationMs":10}
+{"component":"commission","event":"payout_requested","payoutId":"48e55fe8-1f5c-4446-8cc6-249177d5949f","teacherId":"c20f0bda-77ea-4973-8dc7-105e06674b96","outcome":"REQUESTED","durationMs":8}
+{"component":"commission","event":"payout_paid","payoutId":"9e40fa3a-012e-49c5-a9f4-668fdff4f072","teacherId":"c20f0bda-77ea-4973-8dc7-105e06674b96","outcome":"PAID","durationMs":10}
+{"component":"commission","event":"reconciliation_completed","durationMs":14,"anomalyCount":0,"status":"CONSISTENT"}
+PASS [STEP10.2] 5. Admin POST /mark-paid (200), duplicate paymentReference (409), terminal guard (409), & cross-module Earnings/Reconciliation CONSISTENT
+
+====================================================================
+STEP 10.2 TEACHER & ADMIN PAYOUT HTTP API TEST SUMMARY
+  TOTAL PASSED: 5
+  TOTAL FAILED: 0
+====================================================================

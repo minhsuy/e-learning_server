@@ -1,0 +1,7 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  specify custom .env file path with { path: '/custom/path/.env' }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+{"component":"commission","event":"reconciliation_completed","durationMs":34,"anomalyCount":0,"status":"CONSISTENT"}
+{"component":"commission","event":"payout_requested","payoutId":"44936c74-ebc8-410e-80fe-33a7179499bc","teacherId":"e54960fb-5243-44cd-ace2-1a088c49bef6","outcome":"REQUESTED","durationMs":16}
+{"component":"commission","event":"reconciliation_completed","durationMs":10,"anomalyCount":0,"status":"CONSISTENT"}
+PASS [UPGRADE #20 -> #21] Bit-for-bit SHA-256 preserved, 0 data loss, wallet & payout engine CONSISTENT

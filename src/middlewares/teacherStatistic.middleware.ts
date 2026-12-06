@@ -27,7 +27,17 @@ export const validateRevenueStatsQuery = [
   query('courseId')
     .optional()
     .custom((val) => isValidUUID(val))
-    .withMessage('courseId must be a valid UUID')
+    .withMessage('courseId must be a valid UUID'),
+
+  query('timeBasis')
+    .optional()
+    .isIn(['createdAt', 'paidAt', 'recognizedAt'])
+    .withMessage('timeBasis must be one of: createdAt, paidAt, recognizedAt'),
+
+  query('timezone')
+    .optional()
+    .isIn(['Asia/Ho_Chi_Minh', 'UTC'])
+    .withMessage('timezone must be one of: Asia/Ho_Chi_Minh, UTC')
 ]
 
 export const validateCoursesStatsQuery = [

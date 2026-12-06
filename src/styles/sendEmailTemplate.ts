@@ -195,3 +195,106 @@ export const newCoursePendingEmail = (teacherName: string, courseTitle: string, 
     `
   }
 }
+
+/**
+ * Escapes HTML special characters to prevent markup/XSS injection in outbound emails.
+ */
+export const escapeHtml = (raw: string | null | undefined): string => {
+  if (!raw) return ''
+  return String(raw)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+export interface StudyReminderEmailParams {
+  username: string
+  subject: string
+  headline: string
+  bodyMessage: string
+  ctaLabel: string
+  ctaUrl: string
+  courseTitle: string
+  courseProgress: number
+  currentStreak?: number
+}
+
+/**
+ * Study Reminder V2 HTML email template (strictly enrollment-course scoped).
+ * All dynamic user and course strings are HTML-escaped to prevent injection.
+ */
+export const studyReminderEmail = (params: StudyReminderEmailParams) => {
+  const safeUsername = escapeHtml(params.username)
+  const safeHeadline = escapeHtml(params.headline)
+  const safeBody = escapeHtml(params.bodyMessage)
+  const safeCtaLabel = escapeHtml(params.ctaLabel)
+  const safeCtaUrl = escapeHtml(params.ctaUrl)
+  const safeCourseTitle = escapeHtml(params.courseTitle)
+  const clampedProgress = Math.min(99, Math.max(0, Math.round(params.courseProgress)))
+
+  const progressBadge = clampedProgress > 0 ? ` (${clampedProgress}% hoàn thành)` : ' (Chưa bắt đầu)'
+
+  const contextRows: string[] = [
+    `<p style="margin: 0 0 8px; font-size: 14px; color: #374151;">📚 <strong>Khóa học của bạn:</strong> ${safeCourseTitle}${escapeHtml(progressBadge)}</p>`
+  ]
+
+  if (typeof params.currentStreak === 'number' && params.currentStreak > 0) {
+    contextRows.push(
+      `<p style="margin: 0; font-size: 14px; color: #b45309;">🔥 <strong>Chuỗi học hiện tại:</strong> ${params.currentStreak} ngày liên tiếp</p>`
+    )
+  }
+
+  const contextCardHtml = `<div style="background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 10px; padding: 16px 20px; margin: 20px 0; text-align: left;">${contextRows.join('')}</div>`
+
+  const plainTextLines = [
+    `Xin chào ${params.username},`,
+    '',
+    params.headline,
+    params.bodyMessage,
+    `Khóa học của bạn: ${params.courseTitle}${progressBadge}`,
+    '',
+    `${params.ctaLabel}: ${params.ctaUrl}`
+  ]
+
+  return {
+    subject: params.subject,
+    text: plainTextLines.join('\n'),
+    html: `
+      <div style="font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                  background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
+                  padding: 40px 20px; color: #1f2937;">
+        <div style="max-width: 600px; margin: auto; background: #ffffff;
+                    border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+                    overflow: hidden; border: 1px solid #ede9fe;">
+          <div style="background: linear-gradient(90deg, #7240b8 0%, #4f46e5 100%);
+                      padding: 28px 20px; text-align: center; color: white;">
+            <h1 style="margin: 0; font-size: 22px; font-weight: 700;">TMdemy Study Reminder</h1>
+            <p style="margin: 6px 0 0; font-size: 14px; opacity: 0.92;">Duy trì nhịp học mỗi ngày cùng khóa học đã đăng ký</p>
+          </div>
+
+          <div style="padding: 32px 28px;">
+            <p style="margin: 0 0 8px; font-size: 15px; color: #6b7280;">Xin chào <strong>${safeUsername}</strong> 👋</p>
+            <h2 style="margin: 0 0 12px; font-size: 20px; font-weight: 700; color: #111827;">${safeHeadline}</h2>
+            <p style="font-size: 15px; color: #374151; line-height: 1.7; margin: 0 0 16px;">${safeBody}</p>
+            ${contextCardHtml}
+            <div style="text-align: center; margin: 28px 0 12px;">
+              <a href="${safeCtaUrl}"
+                 style="display: inline-block; background: linear-gradient(90deg, #7240b8, #4f46e5);
+                        color: #ffffff; padding: 13px 30px; text-decoration: none;
+                        border-radius: 8px; font-size: 15px; font-weight: 600;">
+                ${safeCtaLabel}
+              </a>
+            </div>
+          </div>
+
+          <div style="background: #f9fafb; padding: 18px; text-align: center;
+                      font-size: 12px; color: #6b7280; border-top: 1px solid #e5e7eb;">
+            <p style="margin: 0;">© ${new Date().getFullYear()} TMdemy E-Learning. Bạn có thể điều chỉnh lịch nhắc nhở bất cứ lúc nào trong mục Cài đặt.</p>
+          </div>
+        </div>
+      </div>
+    `
+  }
+}

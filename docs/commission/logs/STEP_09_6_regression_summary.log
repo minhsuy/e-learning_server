@@ -1,0 +1,40 @@
+STEP 09.6 ISOLATED ACCEPTANCE & CROSS-PHASE REGRESSION SUMMARY
+Timestamp: 2026-11-21T14:34:37Z (2026-11-21T21:34:37+07:00)
+Run ID: bfdaec747b9b
+Orchestrator: scripts/run_step09_6_isolated_suite.ts
+
+LOCAL tmdemy READ-ONLY SAFETY SNAPSHOT (BEFORE === AFTER):
+  BEFORE_SNAPSHOT {"migrations":20,"policies":1,"windows":3,"activeEnabled":1,"earnings":1,"ledger":1,"orders":45,"txns":10}
+  AFTER_SNAPSHOT  {"migrations":20,"policies":1,"windows":3,"activeEnabled":1,"earnings":1,"ledger":1,"orders":45,"txns":10}
+  Ephemeral bfdaec747b9b DBs remaining in pg_database: 0 (all 11 dropped)
+
+BACKEND ISOLATED SUITES (19/19 SUITES PASSED | 529 PASSED, 0 FAILED):
+  01. STEP_09_6_final_acceptance.log                             5 passed, 0 failed (22294ms)
+  02. STEP_09_6_reg_test_step09_4_earnings_apis.log              7 passed, 0 failed (11514ms)
+  03. STEP_09_6_reg_test_step09_3_ledger_wallet_release.log     15 passed, 0 failed (9226ms)
+  04. STEP_09_6_reg_test_step09_3_corruption.log                 2 passed, 0 failed (3346ms)
+  05. STEP_09_6_reg_test_step09_2_commission_recognition.log    17 passed, 0 failed (7256ms)
+  06. STEP_09_6_reg_test_step09_1_commission_foundation.log     48 passed, 0 failed (3066ms)
+  07. STEP_09_6_reg_test_step09_1_upgrade_preservation.log       6 passed, 0 failed (2799ms)
+  08. STEP_09_6_reg_test_step09_1_1_monetary_hardening.log      17 passed, 0 failed (3551ms)
+  09. STEP_09_6_reg_test_step03_sepay_payment_core.log          44 passed, 0 failed (3283ms)
+  10. STEP_09_6_reg_test_step04_sepay_webhook.log               53 passed, 0 failed (17423ms)
+  11. STEP_09_6_reg_test_step05_payment_reliability.log         52 passed, 0 failed (9838ms)
+  12. STEP_09_6_reg_test_order_eligibility.log                  29 passed, 0 failed (2526ms)
+  13. STEP_09_6_reg_test_step07_2_payment_instructions.log      12 passed, 0 failed (4791ms)
+  14. STEP_09_6_reg_test_step07_3_acceptance.log                 8 passed, 0 failed (4951ms)
+  15. STEP_09_6_reg_test_step08_1_commerce.log                  19 passed, 0 failed (5542ms)
+  16. STEP_09_6_reg_test_step08_1_admin_http.log                66 passed, 0 failed (6818ms)
+  17. STEP_09_6_reg_test_teacher_statistics_suite.log          102 passed, 0 failed (5074ms)
+  18. STEP_09_6_reg_test_step08_2_financial_analytics.log       13 passed, 0 failed (5264ms)
+  19. STEP_09_6_reg_test_step08_5_acceptance_reconciliation.log 14 passed, 0 failed (5610ms)
+
+STATIC & FRONTEND VERIFICATION:
+  Backend prisma validate:                 PASS (exit 0)
+  Backend prisma migrate status:           PASS (20 migrations up to date)
+  Backend tsc --noEmit:                    PASS (exit 0)
+  Backend ESLint (30 commission files):    PASS (exit 0, 0 errors)
+  Frontend tsc --noEmit:                   PASS (exit 0)
+  Frontend npm run lint:                   PASS (exit 0, 0 errors)
+  Frontend npm test:                       PASS (186 passed, 0 failed, 42 suites)
+  Frontend npm run build:                  PASS (Next.js 16.3.8 Turbopack, 46/46 routes)

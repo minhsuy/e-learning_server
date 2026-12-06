@@ -1,0 +1,418 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  override existing env vars with { override: true }
+[SAFETY] Verified isolated PostgreSQL database via SELECT current_database(): tmdemy_step091_test_c6c9048cc44b
+
+--- GROUP G: Pure Commission Calculator, Serialization & Domain Schema Unit Tests ---
+PASS [UNIT] G1. Split table case base=500000 (7000/3000)
+PASS [UNIT] G1. Split table case base=400000 (7000/3000)
+PASS [UNIT] G1. Split table case base=250000 (7000/3000)
+PASS [UNIT] G1. Split table case base=1 (7000/3000)
+PASS [UNIT] G1. Split table case base=99999 (7000/3000)
+PASS [UNIT] G1. Split table case base=100001 (8000/2000)
+PASS [UNIT] G1. Split table case base=100000 (0/10000)
+PASS [UNIT] G1. Split table case base=100000 (10000/0)
+PASS [UNIT] G1. Split table case base=9999999999 (7000/3000)
+PASS [UNIT] G2. Calculator accepts exact BigInt, canonical string, and Prisma.Decimal(".00")
+PASS [UNIT] G3. Calculator rejects invalid BPS (sum != 10000, negative, >10000, fractional, NaN)
+PASS [UNIT] G4. Calculator rejects invalid commissionBase (<=0, fractional, >max, NaN, Infinity, unsafe, malformed)
+PASS [UNIT] G5. Exhaustive deterministic bounded property check (2,500 base x rate pairs)
+PASS [UNIT] G6. validateOrderMonetaryInvariants accepts exact whole-VND & rejects mismatch/fractional/discount>gross
+PASS [UNIT] G7. Monetary serialization: zero, -0, positive, signed deltas, >MAX_SAFE_INTEGER, JSON round-trip
+PASS [UNIT] G8. Monetary serialization rejects fractional, unsafe JS numbers, negative unsigned, scientific notation
+PASS [UNIT] G9. Zod domain schemas enforce holding period 0..30 integer and BPS sum = 10000
+
+--- GROUP A: Migration, Schema, Index, Constraint & Trigger Introspection ---
+PASS [DB] A1. All 4 commission tables exist in public schema
+PASS [DB] A2. All 4 mapped PostgreSQL enums exist with exact strict STEP 09 lowercase labels
+PASS [DB] A3. All required partial unique indexes and standard indexes exist
+PASS [DB] A4. All required CHECK constraints and composite ownership FK exist
+PASS [DB] A5. All 10 required integrity & immutability triggers are installed and enabled
+
+--- GROUP H (Part 1): Safe Idempotent Initial Policy Bootstrap ---
+PASS [INTEGRATION] H1. Bootstrap rejects missing actor, non-ADMIN actor, and INACTIVE ADMIN actor
+PASS [INTEGRATION] H2. Bootstrap creates v1 (7000/3000, 7 days), stays idempotent, and does NOT activate commission
+
+--- GROUP B: CommissionPolicy Integrity ---
+PASS [DB] B1. Repository reads policy by ID, version, active, and history
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "commission_policies" violates check constraint "chk_commission_policy_bps_sum"
+DETAIL: Failing row contains (8c0794ed-9cc7-4dbe-a660-cfc7a47cb343, 99, Bad Sum, 7000, 2000, 7, superseded, 2026-10-01 00:00:00, 2026-10-02 00:00:00, null, b9cea4c5-8666-40cf-a33c-a1d0fb267cc9, 2026-11-22 21:22:09.509).`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "commission_policies" violates check constraint "chk_commission_policy_bps_sum"
+DETAIL: Failing row contains (7b24933f-047c-4296-aab9-dff0313ed42d, 98, Neg BPS, -100, 10100, 7, superseded, 2026-10-01 00:00:00, 2026-10-02 00:00:00, null, b9cea4c5-8666-40cf-a33c-a1d0fb267cc9, 2026-11-22 21:22:09.515).`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23505`. Message: `Key (version)=(1) already exists.`
+PASS [DB] B2. Invalid BPS sum, negative BPS, and duplicate version rejected directly by PostgreSQL
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23P01`. Message: `ERROR: Overlapping CommissionPolicy effective interval is prohibited`
+PASS [DB] B3. Second conflicting ACTIVE policy rejected by uq_commission_policies_single_active
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "commission_policies" violates check constraint "chk_commission_policy_holding_days"
+DETAIL: Failing row contains (fae7f334-30bb-4263-a231-aee6f1197b3c, 97, Neg Hold, 7000, 3000, -1, superseded, 2026-09-01 00:00:00, 2026-09-02 00:00:00, null, b9cea4c5-8666-40cf-a33c-a1d0fb267cc9, 2026-11-22 21:22:09.53).`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "commission_policies" violates check constraint "chk_commission_policy_holding_days"
+DETAIL: Failing row contains (0b66ee8f-6fce-42a5-9385-8bf0f17aa15b, 96, Over Hold, 7000, 3000, 31, superseded, 2026-09-01 00:00:00, 2026-09-02 00:00:00, null, b9cea4c5-8666-40cf-a33c-a1d0fb267cc9, 2026-11-22 21:22:09.533).`
+PASS [DB] B4. Holding period bounds: -1 and 31 rejected; 0 and 30 accepted via valid supersession
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "commission_policies" violates check constraint "chk_commission_policy_effective_window"
+DETAIL: Failing row contains (e56de503-fb85-4216-89ec-75dd79cdbc80, 95, Bad Window, 7000, 3000, 7, superseded, 2026-08-10 00:00:00, 2026-08-05 00:00:00, null, b9cea4c5-8666-40cf-a33c-a1d0fb267cc9, 2026-11-22 21:22:09.55).`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23P01`. Message: `ERROR: Overlapping CommissionPolicy effective interval is prohibited`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: Immutable CommissionPolicy financial attributes cannot be modified`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: Immutable CommissionPolicy financial attributes cannot be modified`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: CommissionPolicy only allows active -> superseded transition setting effective_until once`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: commission_policies records cannot be deleted`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: commission_policies cannot be truncated; financial audit history is immutable`
+PASS [DB] B5. Valid supersession (v1 -> v2 holding=0 -> v3 holding=30) + invalid interval/overlap/mutation rejected
+
+--- GROUP C: Activation Window Integrity ---
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23P01`. Message: `ERROR: Overlapping CommissionActivationWindow interval is prohibited`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23P01`. Message: `ERROR: Overlapping CommissionActivationWindow interval is prohibited`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "commission_activation_windows" violates check constraint "chk_commission_activation_window_order"
+DETAIL: Failing row contains (49969180-68b4-4216-8178-be28a657bf86, t, 2026-10-05 00:00:00, 2026-10-05 00:00:00, b9cea4c5-8666-40cf-a33c-a1d0fb267cc9, Zero-length interval, 2026-11-22 21:22:09.579).`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: Immutable CommissionActivationWindow attributes cannot be modified`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: Closed CommissionActivationWindow history cannot be rewritten`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: commission_activation_windows records cannot be deleted`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: commission_activation_windows cannot be truncated; financial audit history is immutable`
+PASS [DB] C1. Adjacent half-open disabled/enabled windows accepted & initial activation boundary preserved across policy changes
+
+--- GROUP D: TeacherEarning Monetary, Evidence & Snapshot Integrity ---
+PASS [DB] D1. Valid 7000/3000 holding-period TeacherEarning accepted & retrieved via repository
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "teacher_earnings" violates check constraint "chk_teacher_earning_gross_discount_base"
+DETAIL: Failing row contains (627e3d54-262f-4fa1-ad0a-8c2a71fc5e0c, d16e16d7-2eb7-46dc-9f13-1c48a303d5d9, 3ae36ca8-d5dc-4fc2-a129-81045e8d400c, e9d7cf42-4202-4def-9cdc-8fc29ccc1735, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, Course A Masterclass, 071793c9-b4ac-41d0-b55b-73824ea590ce, 1, 7, sepay_webhook, sepay_bank_transfer, VND, 500000.00, 50000.00, 400000.00, 7000, 3000, 280000.00, 120000.00, pending, 2026-11-06 10:00:00, 2026-11-13 10:00:00, null, 2026-11-22 21:22:09.627, 2026-11-22 21:22:09.627).`
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: TeacherEarning monetary snapshot must match Order amounts exactly`
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "teacher_earnings" violates check constraint "chk_teacher_earning_exact_formula"
+DETAIL: Failing row contains (431cb1c3-6e0f-473f-8986-57f086bb9e7e, ce86c43a-eeb5-4667-a9ea-4028809e8115, e8680c9b-4766-41b6-b332-b919f0495b86, e9d7cf42-4202-4def-9cdc-8fc29ccc1735, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, Course A Masterclass, 071793c9-b4ac-41d0-b55b-73824ea590ce, 1, 7, sepay_webhook, sepay_bank_transfer, VND, 500000.00, 100000.00, 400000.00, 7000, 3000, 280001.00, 119999.00, pending, 2026-11-06 10:00:00, 2026-11-13 10:00:00, null, 2026-11-22 21:22:09.63, 2026-11-22 21:22:09.63).`
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "teacher_earnings" violates check constraint "chk_teacher_earning_exact_formula"
+DETAIL: Failing row contains (407c8d48-3cbb-4067-aa1e-46065df0df57, ce86c43a-eeb5-4667-a9ea-4028809e8115, e8680c9b-4766-41b6-b332-b919f0495b86, e9d7cf42-4202-4def-9cdc-8fc29ccc1735, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, Course A Masterclass, 071793c9-b4ac-41d0-b55b-73824ea590ce, 1, 7, sepay_webhook, sepay_bank_transfer, VND, 500000.00, 100000.00, 400000.00, 7000, 3000, 280000.00, 120001.00, pending, 2026-11-06 10:00:00, 2026-11-13 10:00:00, null, 2026-11-22 21:22:09.631, 2026-11-22 21:22:09.631).`
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "teacher_earnings" violates check constraint "chk_teacher_earning_exact_formula"
+DETAIL: Failing row contains (43da013b-4b0a-4546-9f38-162fe249a61d, d0f3ddb8-a2fb-4008-bf33-ee5c8033e0cf, 9d890b92-c79f-41dc-b1a7-85876b74bb98, e9d7cf42-4202-4def-9cdc-8fc29ccc1735, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, Course A Masterclass, 071793c9-b4ac-41d0-b55b-73824ea590ce, 1, 7, sepay_webhook, sepay_bank_transfer, VND, 0.00, 100.00, -100.00, 7000, 3000, 0.00, -100.00, pending, 2026-11-06 10:00:00, 2026-11-13 10:00:00, null, 2026-11-22 21:22:09.633, 2026-11-22 21:22:09.633).`
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "teacher_earnings" violates check constraint "chk_teacher_earning_whole_vnd"
+DETAIL: Failing row contains (67f53424-eeb4-481f-83e0-1774e372e3a6, 7db0b237-b0ff-4f1a-b144-23075b6daecb, 7e76d4de-5d4d-4893-9ad6-c9489bc0134f, e9d7cf42-4202-4def-9cdc-8fc29ccc1735, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, Course A Masterclass, 071793c9-b4ac-41d0-b55b-73824ea590ce, 1, 7, sepay_webhook, sepay_bank_transfer, VND, 500000.50, 100000.50, 400000.00, 7000, 3000, 280000.00, 120000.00, pending, 2026-11-06 10:00:00, 2026-11-13 10:00:00, null, 2026-11-22 21:22:09.634, 2026-11-22 21:22:09.634).`
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "teacher_earnings" violates check constraint "chk_teacher_earning_currency_vnd"
+DETAIL: Failing row contains (3a45898a-ccd7-48ca-9a14-38193ba5c78c, ce86c43a-eeb5-4667-a9ea-4028809e8115, e8680c9b-4766-41b6-b332-b919f0495b86, e9d7cf42-4202-4def-9cdc-8fc29ccc1735, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, Course A Masterclass, 071793c9-b4ac-41d0-b55b-73824ea590ce, 1, 7, sepay_webhook, sepay_bank_transfer, USD, 500000.00, 100000.00, 400000.00, 7000, 3000, 280000.00, 120000.00, pending, 2026-11-06 10:00:00, 2026-11-13 10:00:00, null, 2026-11-22 21:22:09.636, 2026-11-22 21:22:09.636).`
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: TeacherEarning policy snapshot must match referenced CommissionPolicy`
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "teacher_earnings" violates check constraint "chk_teacher_earning_lifecycle_consistency"
+DETAIL: Failing row contains (8a9da5cb-40f4-4c1a-a988-3a1c94340f26, ce86c43a-eeb5-4667-a9ea-4028809e8115, e8680c9b-4766-41b6-b332-b919f0495b86, e9d7cf42-4202-4def-9cdc-8fc29ccc1735, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, Course A Masterclass, 071793c9-b4ac-41d0-b55b-73824ea590ce, 1, 7, sepay_webhook, sepay_bank_transfer, VND, 500000.00, 100000.00, 400000.00, 7000, 3000, 280000.00, 120000.00, pending, 2026-11-06 10:00:00, 2026-11-06 10:00:00, null, 2026-11-22 21:22:09.639, 2026-11-22 21:22:09.639).`
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "teacher_earnings" violates check constraint "chk_teacher_earning_lifecycle_consistency"
+DETAIL: Failing row contains (e934cd5b-bfc7-4c1f-8e67-6468a092f10c, ce86c43a-eeb5-4667-a9ea-4028809e8115, e8680c9b-4766-41b6-b332-b919f0495b86, e9d7cf42-4202-4def-9cdc-8fc29ccc1735, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, Course A Masterclass, 071793c9-b4ac-41d0-b55b-73824ea590ce, 1, 7, sepay_webhook, sepay_bank_transfer, VND, 500000.00, 100000.00, 400000.00, 7000, 3000, 280000.00, 120000.00, pending, 2026-11-06 10:00:00, 2026-11-13 10:00:00, 2026-11-13 10:00:00, 2026-11-22 21:22:09.64, 2026-11-22 21:22:09.64).`
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "teacher_earnings" violates check constraint "chk_teacher_earning_lifecycle_consistency"
+DETAIL: Failing row contains (fb40d511-ce82-4aa4-b326-1e40fababd46, ce86c43a-eeb5-4667-a9ea-4028809e8115, e8680c9b-4766-41b6-b332-b919f0495b86, e9d7cf42-4202-4def-9cdc-8fc29ccc1735, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, a722ccb7-a77b-4082-bbb0-c8ba73e8b78a, Course A Masterclass, 071793c9-b4ac-41d0-b55b-73824ea590ce, 1, 7, sepay_webhook, sepay_bank_transfer, VND, 500000.00, 100000.00, 400000.00, 7000, 3000, 280000.00, 120000.00, available, 2026-11-06 10:00:00, 2026-11-13 10:00:00, 2026-11-12 10:00:00, 2026-11-22 21:22:09.641, 2026-11-22 21:22:09.641).`
+PASS [DB] D2. Monetary CHECKs reject bad gross-discount, wrong teacherAmount even when summing to base, wrong platformAmount, negative, fractional, bad currency, bad BPS, bad lifecycle
+prisma:error 
+Invalid `prisma.teacherEarning.create()` invocation:
+
+
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "PaymentTransaction must belong to the same Order as TeacherEarning", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+prisma:error 
+Invalid `prisma.teacherEarning.create()` invocation:
+
+
+Unique constraint failed on the fields: (`order_id`)
+prisma:error 
+Invalid `prisma.teacherEarning.create()` invocation:
+
+
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "TeacherEarning requires SEPAY_BANK_TRANSFER Order", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+prisma:error 
+Invalid `prisma.teacherEarning.create()` invocation:
+
+
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "TeacherEarning.teacher_id must match the Course author at recognition time", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+PASS [DB] D3. Duplicate orderId, duplicate paymentTransactionId, cross-order PT mismatch, manual Order, invalid FK rejected
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: Zero-share TeacherEarning must not generate ledger entries`
+PASS [DB] D4. Zero-share earning (1 VND @ 7000/3000 -> teacher=0, platform=1) accepted without ledger; ledger insert for zero-share rejected
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: Immutable TeacherEarning snapshot columns cannot be modified`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: Immutable TeacherEarning snapshot columns cannot be modified`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: TeacherEarning.course_id cannot be reassigned`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: teacher_earnings records cannot be deleted`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: teacher_earnings cannot be truncated; financial audit history is immutable`
+PASS [DB] D5. Immutable TeacherEarning snapshot mutation (financial fields, course reassignment, DELETE, TRUNCATE) rejected
+
+--- GROUP E: Ledger Integrity, Ownership & Append-Only Protection ---
+prisma:error 
+Invalid `prisma.teacherLedgerEntry.create()` invocation:
+
+
+Unique constraint failed on the fields: (`idempotency_key`)
+prisma:error 
+Invalid `prisma.teacherLedgerEntry.create()` invocation:
+
+
+Unique constraint failed on the fields: (`earning_id`,`entry_type`)
+PASS [DB] E1. Valid EARNING_RECOGNIZED accepted for pending earning; duplicate key & duplicate event with OTHER key rejected
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23503`. Message: `Ledger entry references missing or mismatched TeacherEarning`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: EARNING_RECOGNIZED delta must equal TeacherEarning.teacher_amount`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: Holding-period earning must credit pending_delta`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "teacher_ledger_entries" violates check constraint "chk_teacher_ledger_step09_event_shapes"
+DETAIL: Failing row contains (a3c08147-e042-457b-ba75-1bc44bda2576, e9d7cf42-4202-4def-9cdc-8fc29ccc1735, 99d4ca8a-a30c-4c86-b08f-f6c00577b37d, earning_recognized, VND, 280000.00, 0.00, 1000.00, 0.00, res-delta-27acdde3-b4d4-4ad3-82e7-d9185b6b0f86, null, null, 2026-11-22 21:22:09.68, null).`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "teacher_ledger_entries" violates check constraint "chk_teacher_ledger_step09_event_shapes"
+DETAIL: Failing row contains (5c2f86f4-db1e-49ea-9f93-9eade7174e87, e9d7cf42-4202-4def-9cdc-8fc29ccc1735, 99d4ca8a-a30c-4c86-b08f-f6c00577b37d, earning_recognized, VND, 280000.00, 0.00, 0.00, 1000.00, paid-delta-f7857699-be40-4848-9765-02495419a761, null, null, 2026-11-22 21:22:09.681, null).`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `22P02`. Message: `ERROR: invalid input value for enum teacher_ledger_entry_types: "withdrawal_reserved"`
+prisma:error 
+Invalid `prisma.teacherLedgerEntry.create()` invocation:
+
+
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "EARNING_RELEASED requires matured AVAILABLE TeacherEarning with released_at >= available_at", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+PASS [DB] E2. Wrong Teacher ownership, zero-value, bad shape, nonzero reserved/paidOut, unsupported enum & premature release rejected
+prisma:error 
+Invalid `prisma.teacherLedgerEntry.create()` invocation:
+
+
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "EARNING_RELEASED delta must match TeacherEarning.teacher_amount", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+prisma:error 
+Invalid `prisma.teacherLedgerEntry.create()` invocation:
+
+
+Unique constraint failed on the fields: (`earning_id`,`entry_type`)
+prisma:error 
+Invalid `prisma.teacherLedgerEntry.create()` invocation:
+
+
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "EARNING_RELEASED requires prior pending EARNING_RECOGNIZED entry", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+PASS [DB] E3. Valid PENDING->AVAILABLE + EARNING_RELEASED accepted; wrong release amount, duplicate release with other key & release-without-pending-recognition rejected
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: teacher_ledger_entries is append-only; UPDATE is prohibited`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: teacher_ledger_entries is append-only; DELETE is prohibited`
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: teacher_ledger_entries is append-only; TRUNCATE is prohibited`
+PASS [DB] E4. Append-only ledger protection: UPDATE, DELETE, and TRUNCATE rejected by PostgreSQL triggers
+
+--- GROUP F: Referential Integrity & Lifecycle ---
+prisma:error 
+Invalid `prisma.order.delete()` invocation:
+
+
+Foreign key constraint violated: `payment_transactions_order_id_fkey (index)`
+prisma:error 
+Invalid `prisma.user.delete()` invocation:
+
+
+Foreign key constraint violated: `courses_author_id_fkey (index)`
+prisma:error 
+Invalid `prisma.commissionPolicy.delete()` invocation:
+
+
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "42501", message: "commission_policies records cannot be deleted", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+prisma:error 
+Invalid `prisma.paymentTransaction.delete()` invocation:
+
+
+Foreign key constraint violated: `teacher_earnings_payment_transaction_id_fkey (index)`
+PASS [DB] F1. Deletion of referenced Order, Teacher, Policy, and PaymentTransaction restricted
+PASS [DB] F2. Course deletion sets courseId=NULL cleanly without trigger failure while preserving originalCourseId & title snapshot
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42501`. Message: `ERROR: Invalid TeacherEarning status transition available -> pending`
+PASS [DB] F3. Invalid reverse lifecycle transition (AVAILABLE -> PENDING) rejected
+
+--- GROUP H (Part 2): Fractional-VND Audit, Bootstrap Conflict & Concurrency/Locking Foundation ---
+prisma:error 
+Invalid `prisma.teacherEarning.create()` invocation:
+
+
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"teacher_earnings\" violates check constraint \"chk_teacher_earning_whole_vnd\"", severity: "ERROR", detail: Some("Failing row contains (a32680fb-3bdd-4102-b32b-839794027b1a, 0706916f-8a22-444f-b812-019ca347ed09, 78cb207b-203d-4750-8e32-977fa34a45e1, e9d7cf42-4202-4def-9cdc-8fc29ccc1735, 19e3719c-28a2-41cd-bbbd-6873fa3da4eb, 19e3719c-28a2-41cd-bbbd-6873fa3da4eb, Fractional Price Course, 071793c9-b4ac-41d0-b55b-73824ea590ce, 1, 7, sepay_webhook, sepay_bank_transfer, VND, 100000.50, 10000.50, 90000.00, 7000, 3000, 63000.00, 27000.00, pending, 2026-11-06 15:00:00, 2026-11-13 15:00:00, null, 2026-11-22 14:22:09.783, 2026-11-22 14:22:09.783)."), column: None, hint: None }), transient: false })
+PASS [INTEGRATION] H3. Section 10 Fractional-VND Coupon Audit: Case 1 (integer course + 10% coupon rejected at checkout) & Case 2 (fractional course + fixed coupon settles SePay -> rejected by whole-VND earning constraint)
+PASS [INTEGRATION] H4. Atomic multi-record rollback leaves zero partial earning or ledger rows
+prisma:error 
+Invalid `prisma.teacherEarning.create()` invocation:
+
+
+Unique constraint failed on the fields: (`order_id`)
+PASS [INTEGRATION] H5. Concurrent duplicate earning writes enforce UNIQUE(order_id) cleanly (exactly 1 succeeds, 1 rejects)
+PASS [INTEGRATION] H6. Advisory lock semantics: shared compatibility, exclusive contention, same canonical hash, commit & rollback release
+[INFO] Serializable snapshot caveat observed: activeBefore=v4, nextVersion=v5, seenByA(query-before-lock)=v4, seenByC(lock-first)=v4
+PASS [INTEGRATION] H7. Serializable snapshot caveat verified: lock acquired AFTER first query does NOT refresh frozen snapshot; lock BEFORE read DOES see committed state
+PASS [INTEGRATION] H8. Bootstrap conflict detection rejects mismatched existing v1 cleanly
+
+====================================================================
+STEP 09.1 FOUNDATION TEST SUMMARY
+  Unit checks passed:        17
+  DB constraint/trigger:     23
+  Integration checks passed: 8
+  TOTAL PASSED:              48
+  TOTAL FAILED:              0
+====================================================================

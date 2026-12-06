@@ -1,20 +1,23 @@
 import { prisma } from '~/config/prisma'
 import {
   countStudentsByCourseId,
-  deleteEnrollment,
+  revokeEnrollment,
   findEnrollmentById,
   findEnrollmentByUserAndCourse,
   findEnrollmentsByUserId,
   findStudentsByCourseId
 } from '~/repositories/enrollment.repository'
-import { findCourseById, incrementCourseSoldCount } from '~/repositories/course.repository'
+import { findCourseById } from '~/repositories/course.repository'
+import { runPaymentTransaction } from './payment.service'
+import { findPaymentBuyer, lockPaymentKey } from '~/repositories/payment.repository'
+import { removeCourseParticipants } from '~/repositories/conversationParticipant.repository'
+import { leaveConversationRoomsForUser } from '~/socket/initSocket'
 import { findCompletedLessonsDetailByUserAndCourse } from '~/repositories/progress.repository'
 import { findSubmissionsByUserAndCourse } from '~/repositories/quizSubmission.repository'
 import { StudentLearningProgressData } from '~/models/enrollment.model'
 import { UserRole } from '~/types/enum'
 import { ServiceResponse } from '~/types/type'
 import { isValidUUID, withCompatId } from '~/utils/uuid'
-
 
 /**
  * Format course inside an enrollment response to ensure Number prices and MongoDB _id compatibility.
@@ -112,7 +115,7 @@ export const getStudentsByCourseService = async ({
 
 /**
  * Remove (kick) a student from a course.
- * Performs atomic deletion & sold decrement on PostgreSQL, then dual-writes to MongoDB.
+ * Revokes entitlement atomically while preserving financial and learning history.
  */
 export const removeStudentFromCourseService = async ({
   courseId,
@@ -125,54 +128,46 @@ export const removeStudentFromCourseService = async ({
   userId: string
   role: string
 }): Promise<ServiceResponse> => {
-  if (!isValidUUID(courseId)) {
-    return { success: false, statusCode: 400, message: 'Invalid Course ID' }
-  }
-  if (!isValidUUID(targetUserId)) {
-    return { success: false, statusCode: 400, message: 'Invalid Student ID' }
-  }
-
-  const course = await findCourseById(courseId)
-  if (!course) {
-    return { success: false, statusCode: 404, message: 'Course not found' }
-  }
-
-  const isTeacher = String(role).toLowerCase() === 'teacher'
-  if (isTeacher && course.authorId !== userId) {
-    return { success: false, statusCode: 403, message: 'You are not the owner of this course' }
-  }
-
-  // Execute PostgreSQL modifications atomically inside a transaction
-  const deletedEnrollment = await prisma.$transaction(async (tx) => {
-    const enrollment = await deleteEnrollment(targetUserId, courseId, tx)
-    if (!enrollment) {
-      return null
-    }
-
-    // Decrement course sold count on PostgreSQL
-    await incrementCourseSoldCount(courseId, -1, tx)
-
-    // Remove any corresponding Order on PostgreSQL
-    await tx.order.deleteMany({
-      where: {
-        userId: targetUserId,
-        courseId
+  if (!isValidUUID(courseId) || !isValidUUID(targetUserId))
+    return { success: false, statusCode: 400, message: 'Invalid Course or Student ID' }
+  if (!isValidUUID(userId)) return { success: false, statusCode: 401, message: 'Invalid user' }
+  const outcome = await runPaymentTransaction(async (tx) => {
+    const actor = await findPaymentBuyer(userId, tx)
+    if (
+      !actor ||
+      actor.status !== 'ACTIVE' ||
+      !['ADMIN', 'TEACHER'].includes(actor.role) ||
+      actor.role.toLowerCase() !== role.toLowerCase()
+    )
+      return { response: { success: false, statusCode: 403, message: 'Active commerce manager required' }, rooms: [] }
+    const course = await findCourseById(courseId, tx)
+    if (!course) return { response: { success: false, statusCode: 404, message: 'Course not found' }, rooms: [] }
+    if (actor.role === 'TEACHER' && course.authorId !== actor.id)
+      return {
+        response: { success: false, statusCode: 403, message: 'You are not the owner of this course' },
+        rooms: []
       }
-    })
-
-    return enrollment
+    const target = await findPaymentBuyer(targetUserId, tx)
+    if (targetUserId === course.authorId || target?.role === 'ADMIN')
+      return {
+        response: { success: false, statusCode: 409, message: 'Author and administrator access cannot be revoked as student access' },
+        rooms: []
+      }
+    await lockPaymentKey(`purchase:${targetUserId}:${courseId}`, tx)
+    const enrollment = await findEnrollmentByUserAndCourse(targetUserId, courseId, tx)
+    if (!enrollment)
+      return { response: { success: false, statusCode: 404, message: 'Student not found in this course' }, rooms: [] }
+    await revokeEnrollment(targetUserId, courseId, tx)
+    const rooms = await removeCourseParticipants(targetUserId, courseId, tx)
+    // Entitlement changes only: retain Orders, ledger/inbox, coupon usage, sold,
+    // completedAt, progress and certificates as historical evidence.
+    return {
+      response: { success: true, message: 'Student access has been revoked; financial history is unchanged' },
+      rooms
+    }
   })
-
-  if (!deletedEnrollment) {
-    return { success: false, statusCode: 404, message: 'Student not found in this course' }
-  }
-
-
-
-  return {
-    success: true,
-    message: 'Student has been removed from the course successfully!'
-  }
+  if (outcome.response.success) leaveConversationRoomsForUser(targetUserId, outcome.rooms)
+  return outcome.response
 }
 
 /**

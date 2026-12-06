@@ -1,6 +1,6 @@
-import { CourseStatus } from '@prisma/client'
-import { PrismaTransactionClient } from '~/config/prisma'
+import { prisma, PrismaTransactionClient } from '~/config/prisma'
 import { findCourseById } from '~/repositories/course.repository'
+import { findPaymentBuyer } from '~/repositories/payment.repository'
 import {
   getCoursePerformanceStats,
   getTeacherCoursesStats,
@@ -12,91 +12,71 @@ import {
 import { toPrismaCourseStatus } from './course.service'
 import { ServiceResponse } from '~/types/type'
 import { isValidUUID } from '~/utils/uuid'
+import { resolveAnalyticsDateRange } from '~/utils/dateAnalytics'
 
 /**
  * TMDEMY — TEACHER STATISTIC SERVICE
  *
  * Implements business rules and authorization for Teacher Statistics APIs.
  * Strictly enforces data isolation: Teacher can ONLY view statistics of their own courses.
+ * Verifies persisted ACTIVE TEACHER account state in PostgreSQL.
  */
 
+const verifyActiveTeacherActor = async (
+  teacherId: string,
+  tx?: PrismaTransactionClient
+): Promise<{ ok: true } | { ok: false; statusCode: number; message: string }> => {
+  if (!isValidUUID(teacherId)) {
+    return { ok: false, statusCode: 400, message: 'Invalid teacher ID' }
+  }
+  const actor = await findPaymentBuyer(teacherId, tx ?? prisma)
+  if (!actor || actor.status !== 'ACTIVE' || actor.role !== 'TEACHER') {
+    return { ok: false, statusCode: 403, message: 'Forbidden: Active teacher account required' }
+  }
+  return { ok: true }
+}
+
 /**
- * Parses and computes date boundaries for period queries.
- * Ensures the entire endDate is included by setting end boundary to next day at 00:00:00 UTC.
+ * Parses and computes date boundaries for period queries with timezone awareness.
+ * Preserves legacy default of '30days' when period and custom dates are omitted.
  */
 function resolveDateRange(params: {
   period?: string
   startDate?: string
   endDate?: string
+  timezone?: string
 }): { startDate: Date; endDate: Date; isMonthly: boolean; error?: string } {
-  const period = params.period ? params.period.toLowerCase() : '30days'
-  const now = new Date()
-
-  if (period === '7days') {
-    const start = new Date(now)
-    start.setDate(now.getDate() - 7)
-    start.setUTCHours(0, 0, 0, 0)
-
-    const end = new Date(now)
-    end.setDate(now.getDate() + 1)
-    end.setUTCHours(0, 0, 0, 0)
-
-    return { startDate: start, endDate: end, isMonthly: false }
-  }
-
-  if (period === '12months') {
-    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1, 0, 0, 0, 0))
-    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 0, 0, 0, 0))
-
-    return { startDate: start, endDate: end, isMonthly: true }
-  }
-
-  if (period === 'custom') {
-    if (!params.startDate || !params.endDate) {
+  try {
+    const effectivePeriod = params.period || (params.startDate || params.endDate ? 'custom' : '30days')
+    const resolved = resolveAnalyticsDateRange({
+      period: effectivePeriod,
+      startDate: params.startDate,
+      endDate: params.endDate,
+      timezone: params.timezone || 'Asia/Ho_Chi_Minh'
+    })
+    if (resolved.error) {
       return {
-        startDate: now,
-        endDate: now,
+        startDate: new Date(),
+        endDate: new Date(),
         isMonthly: false,
-        error: 'Both startDate and endDate are required for custom period'
+        error: resolved.error
       }
     }
-
-    const start = new Date(`${params.startDate}T00:00:00.000Z`)
-    const end = new Date(`${params.endDate}T00:00:00.000Z`)
-
-    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
-      return {
-        startDate: now,
-        endDate: now,
-        isMonthly: false,
-        error: 'Invalid date format. Expected YYYY-MM-DD'
-      }
+    const start = resolved.startDate ?? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+    const end = resolved.endDate ?? new Date()
+    return {
+      startDate: start,
+      endDate: end,
+      isMonthly: resolved.granularity === 'month'
     }
-
-    if (start > end) {
-      return {
-        startDate: now,
-        endDate: now,
-        isMonthly: false,
-        error: 'startDate cannot be after endDate'
-      }
+  } catch (err: unknown) {
+    return {
+      startDate: new Date(),
+      endDate: new Date(),
+      isMonthly: false,
+      error: err instanceof Error ? err.message : 'Invalid date parameters'
     }
-
-    // Include entire endDate by shifting to next day 00:00:00
-    end.setUTCDate(end.getUTCDate() + 1)
-    return { startDate: start, endDate: end, isMonthly: false }
   }
-
-  // Default: '30days'
-  const start = new Date(now)
-  start.setDate(now.getDate() - 30)
-  start.setUTCHours(0, 0, 0, 0)
-
-  const end = new Date(now)
-  end.setDate(now.getDate() + 1)
-  end.setUTCHours(0, 0, 0, 0)
-
-  return { startDate: start, endDate: end, isMonthly: false }
 }
 
 /**
@@ -106,8 +86,9 @@ export const getTeacherOverviewService = async (
   teacherId: string,
   tx?: PrismaTransactionClient
 ): Promise<ServiceResponse> => {
-  if (!isValidUUID(teacherId)) {
-    return { success: false, statusCode: 400, message: 'Invalid teacher ID' }
+  const auth = await verifyActiveTeacherActor(teacherId, tx)
+  if (!auth.ok) {
+    return { success: false, statusCode: auth.statusCode, message: auth.message }
   }
 
   const metrics = await getTeacherOverviewMetrics(teacherId, tx)
@@ -129,22 +110,25 @@ export const getTeacherRevenueService = async (
     startDate?: string
     endDate?: string
     courseId?: string
+    timeBasis?: 'createdAt' | 'paidAt' | 'recognizedAt'
+    timezone?: string
   },
   tx?: PrismaTransactionClient
 ): Promise<ServiceResponse> => {
-  const { teacherId, period, startDate, endDate, courseId } = params
+  const { teacherId, period, startDate, endDate, courseId, timeBasis, timezone } = params
 
-  if (!isValidUUID(teacherId)) {
-    return { success: false, statusCode: 400, message: 'Invalid teacher ID' }
+  const auth = await verifyActiveTeacherActor(teacherId, tx)
+  if (!auth.ok) {
+    return { success: false, statusCode: auth.statusCode, message: auth.message }
   }
 
-  // Strict ownership check if courseId is passed
+  // Strict ownership check if courseId is passed (retains historical revenue access for own soft-deleted courses)
   if (courseId) {
     if (!isValidUUID(courseId)) {
       return { success: false, statusCode: 400, message: 'Invalid course ID' }
     }
     const course = await findCourseById(courseId, tx)
-    if (!course || course.isDestroyed || course.authorId !== teacherId) {
+    if (!course || course.authorId !== teacherId) {
       return {
         success: false,
         statusCode: 403,
@@ -153,7 +137,7 @@ export const getTeacherRevenueService = async (
     }
   }
 
-  const dateRange = resolveDateRange({ period, startDate, endDate })
+  const dateRange = resolveDateRange({ period, startDate, endDate, timezone })
   if (dateRange.error) {
     return { success: false, statusCode: 400, message: dateRange.error }
   }
@@ -164,7 +148,9 @@ export const getTeacherRevenueService = async (
       startDate: dateRange.startDate,
       endDate: dateRange.endDate,
       courseId,
-      isMonthly: dateRange.isMonthly
+      isMonthly: dateRange.isMonthly,
+      timeBasis,
+      timezone
     },
     tx
   )
@@ -192,8 +178,9 @@ export const getTeacherCoursesStatsService = async (
 ): Promise<ServiceResponse> => {
   const { teacherId, page = 1, limit = 10, sortBy = 'revenue', order = 'desc', status } = params
 
-  if (!isValidUUID(teacherId)) {
-    return { success: false, statusCode: 400, message: 'Invalid teacher ID' }
+  const auth = await verifyActiveTeacherActor(teacherId, tx)
+  if (!auth.ok) {
+    return { success: false, statusCode: auth.statusCode, message: auth.message }
   }
 
   const validSortBy = ['revenue', 'students', 'rating', 'createdAt'].includes(sortBy)
@@ -236,8 +223,9 @@ export const getTeacherEnrollmentStatsService = async (
 ): Promise<ServiceResponse> => {
   const { teacherId, period, startDate, endDate, courseId } = params
 
-  if (!isValidUUID(teacherId)) {
-    return { success: false, statusCode: 400, message: 'Invalid teacher ID' }
+  const auth = await verifyActiveTeacherActor(teacherId, tx)
+  if (!auth.ok) {
+    return { success: false, statusCode: auth.statusCode, message: auth.message }
   }
 
   // Strict ownership check if courseId is passed
@@ -290,8 +278,9 @@ export const getTeacherLearningStatsService = async (
 ): Promise<ServiceResponse> => {
   const { teacherId, courseId } = params
 
-  if (!isValidUUID(teacherId)) {
-    return { success: false, statusCode: 400, message: 'Invalid teacher ID' }
+  const auth = await verifyActiveTeacherActor(teacherId, tx)
+  if (!auth.ok) {
+    return { success: false, statusCode: auth.statusCode, message: auth.message }
   }
 
   // Strict ownership check if courseId is passed
@@ -330,12 +319,31 @@ export const getCoursePerformanceService = async (
 ): Promise<ServiceResponse> => {
   const { teacherId, courseId } = params
 
-  if (!isValidUUID(teacherId)) {
-    return { success: false, statusCode: 400, message: 'Invalid teacher ID' }
+  const auth = await verifyActiveTeacherActor(teacherId, tx)
+  if (!auth.ok) {
+    return { success: false, statusCode: auth.statusCode, message: auth.message }
   }
 
   if (!isValidUUID(courseId)) {
     return { success: false, statusCode: 400, message: 'Invalid Course ID' }
+  }
+
+  // Early authorization & existence check before running heavy 9-way aggregations
+  const course = await findCourseById(courseId, tx)
+  if (!course || course.isDestroyed) {
+    return {
+      success: false,
+      statusCode: 404,
+      message: 'Course not found'
+    }
+  }
+
+  if (course.authorId !== teacherId) {
+    return {
+      success: false,
+      statusCode: 403,
+      message: 'You can only view performance of your own courses'
+    }
   }
 
   const result = await getCoursePerformanceStats(courseId, tx)
@@ -345,15 +353,6 @@ export const getCoursePerformanceService = async (
       success: false,
       statusCode: 404,
       message: 'Course not found'
-    }
-  }
-
-  // Strict ownership check: only course author can view its performance
-  if (result.course.authorId !== teacherId) {
-    return {
-      success: false,
-      statusCode: 403,
-      message: 'You can only view performance of your own courses'
     }
   }
 

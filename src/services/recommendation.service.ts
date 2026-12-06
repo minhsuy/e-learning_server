@@ -1,23 +1,90 @@
-import { CourseStatus } from '@prisma/client'
+import { CourseStatus, Prisma } from '@prisma/client'
 import { prisma, PrismaTransactionClient } from '~/config/prisma'
 import {
+  HybridRecommendationItem,
+  HydratedRecommendationCourse,
   HydratedRecommendationItem,
   HydratedRecommendationResponse,
-  LearnerLevel
+  LearnerLevel,
+  RecommendationHealthData
 } from '~/models/recommendation.model'
-import { COURSE_PUBLIC_SELECT } from '~/repositories/course.repository'
-import { formatSafeCourse } from '~/services/course.service'
-import {
-  defaultLearnerProfileBuilder,
-  LearnerProfileBuilder
-} from '~/services/learnerProfile.service'
+import { defaultLearnerProfileBuilder, LearnerProfileBuilder } from '~/services/learnerProfile.service'
 import {
   defaultRecommendationClient,
   RecommendationMicroserviceClient,
   RecommendationServiceError
 } from '~/services/recommendationClient.service'
 import { ServiceResponse } from '~/types/type'
-import { isValidUUID } from '~/utils/uuid'
+import { isValidUUID, withCompatId } from '~/utils/uuid'
+
+/**
+ * Dedicated public course projection for Recommendation hydration.
+ * Matches COURSE_PUBLIC_SELECT while explicitly omitting instructor PII (author.email).
+ */
+export const RECOMMENDATION_COURSE_SELECT = {
+  id: true,
+  title: true,
+  slug: true,
+  image: true,
+  price: true,
+  oldPrice: true,
+  level: true,
+  type: true,
+  sold: true,
+  view: true,
+  rejectionReason: true,
+  createdAt: true,
+  author: {
+    select: {
+      id: true,
+      username: true,
+      avatar: true,
+      role: true
+    }
+  },
+  category: {
+    select: {
+      id: true,
+      name: true,
+      slug: true
+    }
+  }
+} as const satisfies Prisma.CourseSelect
+
+export type RecommendationCoursePayload = Prisma.CourseGetPayload<{
+  select: typeof RECOMMENDATION_COURSE_SELECT
+}>
+
+function formatRecommendationCourse(course: RecommendationCoursePayload): HydratedRecommendationCourse {
+  const priceNum = Number(course.price)
+  const oldPriceNum = course.oldPrice !== null ? Number(course.oldPrice) : 0
+
+  return {
+    id: course.id,
+    _id: course.id,
+    title: course.title,
+    slug: course.slug,
+    image: course.image || '',
+    intro_url: '',
+    introUrl: '',
+    description: '',
+    type: course.type,
+    level: course.level,
+    price: priceNum,
+    old_price: oldPriceNum,
+    oldPrice: oldPriceNum,
+    view: course.view ?? 0,
+    sold: course.sold ?? 0,
+    createdAt: course.createdAt,
+    _destroy: false,
+    averageRating: 0,
+    ratingCount: 0,
+    totalDuration: 0,
+    rejectionReason: course.rejectionReason || null,
+    category: course.category ? withCompatId(course.category) : undefined,
+    author: course.author ? withCompatId(course.author) : undefined
+  }
+}
 
 export interface SimilarCoursesParams {
   courseId: string
@@ -71,13 +138,7 @@ export class RecommendationService {
    * - Applies TMdemy formatSafeCourse DTO serialization
    */
   private async hydrateRecommendations(
-    items: Array<{
-      course_id: string
-      rank: number
-      score: number
-      explanation: string
-      score_breakdown?: any
-    }>,
+    items: Array<Pick<HybridRecommendationItem, 'course_id' | 'rank' | 'score' | 'explanation' | 'score_breakdown'>>,
     tx?: PrismaTransactionClient
   ): Promise<HydratedRecommendationItem[]> {
     if (!items || items.length === 0) {
@@ -92,7 +153,7 @@ export class RecommendationService {
       return []
     }
 
-    // Single efficient batch lookup
+    // Single efficient batch lookup without instructor PII (author.email omitted)
     const dbCourses = await client.course.findMany({
       where: {
         id: { in: validCourseIds },
@@ -103,10 +164,10 @@ export class RecommendationService {
           isDestroyed: false
         }
       },
-      select: COURSE_PUBLIC_SELECT
+      select: RECOMMENDATION_COURSE_SELECT
     })
 
-    const dbMap = new Map<string, any>()
+    const dbMap = new Map<string, RecommendationCoursePayload>()
     for (const c of dbCourses) {
       dbMap.set(c.id, c)
     }
@@ -118,16 +179,13 @@ export class RecommendationService {
     for (const rec of items) {
       const dbCourse = dbMap.get(rec.course_id)
       if (dbCourse) {
-        const formatted = formatSafeCourse(dbCourse)
-        if (formatted) {
-          hydratedList.push({
-            course: formatted,
-            rank: currentRank++,
-            score: Number(rec.score.toFixed(4)),
-            explanation: rec.explanation,
-            score_breakdown: rec.score_breakdown
-          })
-        }
+        hydratedList.push({
+          course: formatRecommendationCourse(dbCourse),
+          rank: currentRank++,
+          score: Number(rec.score.toFixed(4)),
+          explanation: rec.explanation,
+          score_breakdown: rec.score_breakdown
+        })
       }
     }
 
@@ -179,10 +237,7 @@ export class RecommendationService {
       })
 
       // 3. Hydrate course metadata from PostgreSQL
-      const hydratedRecommendations = await this.hydrateRecommendations(
-        pythonResponse.recommendations,
-        tx
-      )
+      const hydratedRecommendations = await this.hydrateRecommendations(pythonResponse.recommendations, tx)
 
       return {
         success: true,
@@ -209,10 +264,11 @@ export class RecommendationService {
       }
 
       const msg = err instanceof Error ? err.message : String(err)
+      console.error(`[RecommendationService] Unexpected error in getSimilarCourses: ${msg}`)
       return {
         success: false,
         statusCode: 500,
-        message: `Internal recommendation error: ${msg}`
+        message: 'Internal recommendation service error.'
       }
     }
   }
@@ -248,10 +304,7 @@ export class RecommendationService {
       })
 
       // 3. Hydrate course metadata from PostgreSQL
-      const hydratedRecommendations = await this.hydrateRecommendations(
-        pythonResponse.recommendations,
-        tx
-      )
+      const hydratedRecommendations = await this.hydrateRecommendations(pythonResponse.recommendations, tx)
 
       return {
         success: true,
@@ -278,10 +331,11 @@ export class RecommendationService {
       }
 
       const msg = err instanceof Error ? err.message : String(err)
+      console.error(`[RecommendationService] Unexpected error in getPersonalizedRecommendations: ${msg}`)
       return {
         success: false,
         statusCode: 500,
-        message: `Internal recommendation error: ${msg}`
+        message: 'Internal recommendation service error.'
       }
     }
   }
@@ -289,7 +343,7 @@ export class RecommendationService {
   /**
    * Internal Health check probe for Recommendation integration.
    */
-  public async getHealth(): Promise<ServiceResponse<any>> {
+  public async getHealth(): Promise<ServiceResponse<RecommendationHealthData>> {
     try {
       const readyRes = await this.client.checkReadiness()
       return {
@@ -303,11 +357,20 @@ export class RecommendationService {
         }
       }
     } catch (err: unknown) {
+      if (err instanceof RecommendationServiceError) {
+        return {
+          success: false,
+          statusCode: 503,
+          message: err.message
+        }
+      }
+
       const msg = err instanceof Error ? err.message : String(err)
+      console.error(`[RecommendationService] Health check failed: ${msg}`)
       return {
         success: false,
         statusCode: 503,
-        message: `Recommendation service health check failed: ${msg}`
+        message: 'Recommendation service health check failed.'
       }
     }
   }

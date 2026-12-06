@@ -1,0 +1,4 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🗂️ backup and recover secrets: https://dotenvx.com/ops
+[SAFETY] Verified isolated upgrade DB via SELECT current_database(): tmdemy_step091_upg_3613c4e76af7
+PASS [UPGRADE] Seeded 17-migration baseline fixture (tablesSha256=11566d4d4046fdee..., analyticsSha256=8be5ccb544bf100f...)

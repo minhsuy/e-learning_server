@@ -28,6 +28,12 @@ import {
   updateCodingExerciseZodValidator
 } from '~/middlewares/codingExercise.middleware'
 import {
+  generateCodingMentorFeedbackController,
+  getCodingMentorFeedbackController
+} from '~/controller/codingMentor.controller'
+import {
+  aiMentorRateLimiter,
+  getAiMentorFeedbackRateLimiter,
   runCodeRateLimiter,
   submitCodeRateLimiter
 } from '~/middlewares/codingExerciseRateLimit.middleware'
@@ -144,6 +150,28 @@ codingExerciseRouter.post(
   submitCodeController
 )
 
+// POST /api/coding-exercises/:id/submissions/:submissionId/ai-mentor -> Generate or return cached AI Mentor feedback
+codingExerciseRouter.post(
+  '/:id/submissions/:submissionId/ai-mentor',
+  verifyAccessToken,
+  exerciseIdParamValidator,
+  submissionIdParamValidator,
+  handleValidationErrors,
+  aiMentorRateLimiter,
+  generateCodingMentorFeedbackController
+)
+
+// GET /api/coding-exercises/:id/submissions/:submissionId/ai-mentor -> Fetch cached AI Mentor feedback (read-only)
+codingExerciseRouter.get(
+  '/:id/submissions/:submissionId/ai-mentor',
+  verifyAccessToken,
+  exerciseIdParamValidator,
+  submissionIdParamValidator,
+  handleValidationErrors,
+  getAiMentorFeedbackRateLimiter,
+  getCodingMentorFeedbackController
+)
+
 // GET /api/coding-exercises/:id/submissions/:submissionId -> View submission detail (sanitized)
 codingExerciseRouter.get(
   '/:id/submissions/:submissionId',
@@ -208,4 +236,3 @@ codingExerciseRouter.delete(
 )
 
 export default codingExerciseRouter
-

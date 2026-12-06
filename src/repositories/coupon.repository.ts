@@ -137,7 +137,7 @@ export const createCoupon = async (
   data: {
     title: string
     code: string
-    value: number
+    value: number | Prisma.Decimal
     type?: ECouponType
     limit?: number | null
     startDate?: Date | null
@@ -181,7 +181,7 @@ export const updateCoupon = async (
   data: {
     title?: string
     code?: string
-    value?: number
+    value?: number | Prisma.Decimal
     type?: ECouponType
     limit?: number | null
     startDate?: Date | null
@@ -320,12 +320,16 @@ export const incrementCouponUsed = async (
   tx?: PrismaTransactionClient
 ): Promise<Coupon> => {
   const client = tx || prisma
-  return client.coupon.update({
-    where: { id },
-    data: {
-      used: { increment: amount }
-    }
-  })
+  // Shared payment boundary: legacy manual/free completions must not bypass the
+  // same capacity limit enforced by SePay fulfillment. Success shape is unchanged.
+  if (!Number.isSafeInteger(amount) || amount < 1) throw new Error('Invalid coupon usage increment')
+  const changed = await client.$queryRaw<{ id: string }[]>`
+    UPDATE coupons SET used = used + ${amount}, updated_at = CURRENT_TIMESTAMP
+    WHERE id = ${id}::uuid AND ("limit" IS NULL OR used + ${amount} <= "limit")
+    RETURNING id
+  `
+  if (changed.length !== 1) throw Object.assign(new Error('Coupon usage limit reached'), { statusCode: 400 })
+  return client.coupon.findUniqueOrThrow({ where: { id } })
 }
 
 /**

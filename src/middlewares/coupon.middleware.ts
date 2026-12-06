@@ -1,5 +1,6 @@
 import { body, param, query } from 'express-validator'
 import { ECouponType } from '~/types/enum'
+import { validateCouponValue } from '~/utils/checkoutMoney'
 import { isValidUUID } from '~/utils/uuid'
 
 export const createCouponValidator = [
@@ -7,7 +8,10 @@ export const createCouponValidator = [
 
   body('code').notEmpty().withMessage('Coupon code is required'),
 
-  body('value').isFloat({ min: 1 }).withMessage('Value must be a positive number'),
+  body('value').custom((value, { req }) => {
+    validateCouponValue(req.body?.type ?? ECouponType.PERCENTAGE, value, { allowZero: false, fieldName: 'value' })
+    return true
+  }),
 
   body('type').optional({ checkFalsy: true }).isIn(Object.values(ECouponType)).withMessage('Invalid coupon type'),
 
@@ -30,7 +34,19 @@ export const updateCouponValidator = [
 
   body('code').optional().isLength({ min: 3 }).withMessage('Code must be at least 3 characters'),
 
-  body('value').optional().isFloat({ min: 0 }).withMessage('Value must be >= 0'),
+  body('value')
+    .optional()
+    .custom((value, { req }) => {
+      if (req.body?.type !== undefined) {
+        validateCouponValue(req.body.type, value, { allowZero: true, fieldName: 'value' })
+        return true
+      }
+      const num = typeof value === 'string' ? Number(value) : value
+      if (typeof num !== 'number' || !Number.isFinite(num) || num < 0) {
+        throw new Error('Value must be >= 0')
+      }
+      return true
+    }),
 
   body('limit').optional().isInt({ min: 0 }).withMessage('Limit must be >= 0'),
 

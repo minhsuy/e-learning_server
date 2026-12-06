@@ -1,0 +1,10 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🛠️  run anywhere with `dotenvx run -- yourcommand`
+[SAFETY] Verified isolated upgrade DB via SELECT current_database(): tmdemy_step091_upg_494b28d3df48
+PASS [UPGRADE] Migration count upgraded cleanly from 17 -> 20
+PASS [UPGRADE] All existing business table row counts preserved identically
+PASS [UPGRADE] Deterministic SHA-256 of existing tables unchanged (c9c27bfff120ae7438162f2d723a33c0f8be3ee5364bc9069c10b8c0f35dd672)
+PASS [UPGRADE] Existing Admin & Teacher Analytics outputs unchanged (8be5ccb544bf100f14bc564482610b81257da5d06cf7cccc963ddf42505fe59b)
+PASS [UPGRADE] Zero automatic CommissionActivationWindow, CommissionPolicy, TeacherEarning, or TeacherLedgerEntry rows created (no backfill, commission remains disabled)
+PASS [UPGRADE] Bootstrap conflict detection rejected mismatched existing v1 policy without mutating it
+UPGRADE_PRESERVATION_PASSED=6

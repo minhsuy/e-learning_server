@@ -23,6 +23,7 @@ import {
   FastApiJobResult,
   FastApiRemoteMediaJobRequest
 } from '~/services/aiServiceClient.service'
+import { indexLessonTranscriptService } from '~/services/aiTutorIndexing.service'
 import { getBunnyConfig, getBunnyVideoDetails, resolveBunnyMediaUrl } from '~/services/bunny.service'
 import { AiJobStatus, AiJobType } from '~/models/aiJob.model'
 import { isValidUUID } from '~/utils/uuid'
@@ -1184,6 +1185,13 @@ export async function pollJobStatusService(
       }
 
       const finalJob = tx ? await executePersistence(tx) : await prisma.$transaction(executePersistence)
+
+      // Step 04 Hook: Trigger background lesson transcript indexing for AI Tutor
+      if (finalJob.status === AiJobStatus.COMPLETED && refinedTranscript && refinedTranscript.trim().length >= 10) {
+        indexLessonTranscriptService({ lessonId: job.lessonId }).catch((tutorErr: any) => {
+          console.warn(`[AiTutor] Background transcript indexing triggered after AI transcription failed: ${tutorErr?.message}`)
+        })
+      }
 
       return {
         success: true,

@@ -3,7 +3,10 @@ import {
   HybridPersonalizedRequest,
   HybridRecommendationResponse,
   HybridRecommendationResponseSchema,
-  HybridSimilarRequest
+  HybridSimilarRequest,
+  LearningPathRequest,
+  LearningPathResponse,
+  LearningPathResponseSchema
 } from '~/models/recommendation.model'
 
 /**
@@ -55,11 +58,7 @@ export class RecommendationMicroserviceClient {
   /**
    * Internal HTTP request helper with timeout and sanitization.
    */
-  private async request<T>(
-    endpoint: string,
-    options: RequestInit = {},
-    requiresAuth = true
-  ): Promise<T> {
+  private async request<T>(endpoint: string, options: RequestInit = {}, requiresAuth = true): Promise<T> {
     if (!this.config.enabled) {
       throw new RecommendationServiceError(
         'Recommendation service is disabled by server configuration.',
@@ -141,8 +140,9 @@ export class RecommendationMicroserviceClient {
               'SERVICE_UNAVAILABLE'
             )
           default:
+            console.error(`[RecommendationClient] Upstream error (${response.status}) on ${endpoint}: ${errorDetail}`)
             throw new RecommendationServiceError(
-              `Recommendation service error (${response.status}): ${errorDetail}`,
+              'Recommendation service returned an upstream error.',
               502,
               'BAD_GATEWAY'
             )
@@ -154,6 +154,8 @@ export class RecommendationMicroserviceClient {
       try {
         data = await response.json()
       } catch (jsonErr: unknown) {
+        const jsonMsg = jsonErr instanceof Error ? jsonErr.message : String(jsonErr)
+        console.error(`[RecommendationClient] Malformed JSON on ${endpoint}: ${jsonMsg}`)
         throw new RecommendationServiceError(
           'Recommendation service returned malformed JSON response.',
           502,
@@ -178,10 +180,11 @@ export class RecommendationMicroserviceClient {
         )
       }
 
-      // Network / Connection Refused
+      // Network / Connection Refused — log raw details server-side only (never leak internal host/port)
       const msg = err instanceof Error ? err.message : String(err)
+      console.error(`[RecommendationClient] Connection failure on ${endpoint}: ${msg}`)
       throw new RecommendationServiceError(
-        `Failed to connect to recommendation service: ${msg}`,
+        'Recommendation service is temporarily unavailable.',
         503,
         'CONNECTION_FAILED'
       )
@@ -192,9 +195,7 @@ export class RecommendationMicroserviceClient {
    * Request Item-to-Item Similar Course recommendations.
    * POST /api/v1/recommendations/hybrid/similar
    */
-  public async getSimilarCourses(
-    request: HybridSimilarRequest
-  ): Promise<HybridRecommendationResponse> {
+  public async getSimilarCourses(request: HybridSimilarRequest): Promise<HybridRecommendationResponse> {
     const rawData = await this.request<unknown>(
       '/api/v1/recommendations/hybrid/similar',
       {
@@ -206,8 +207,9 @@ export class RecommendationMicroserviceClient {
 
     const parseResult = HybridRecommendationResponseSchema.safeParse(rawData)
     if (!parseResult.success) {
+      console.error(`[RecommendationClient] Similar response schema mismatch: ${parseResult.error.message}`)
       throw new RecommendationServiceError(
-        `Invalid response schema from recommendation service: ${parseResult.error.message}`,
+        'Recommendation service returned an invalid response format.',
         502,
         'SCHEMA_VALIDATION_ERROR'
       )
@@ -234,8 +236,36 @@ export class RecommendationMicroserviceClient {
 
     const parseResult = HybridRecommendationResponseSchema.safeParse(rawData)
     if (!parseResult.success) {
+      console.error(`[RecommendationClient] Personalized response schema mismatch: ${parseResult.error.message}`)
       throw new RecommendationServiceError(
-        `Invalid response schema from recommendation service: ${parseResult.error.message}`,
+        'Recommendation service returned an invalid response format.',
+        502,
+        'SCHEMA_VALIDATION_ERROR'
+      )
+    }
+
+    return parseResult.data
+  }
+
+  /**
+   * Request a monotonically sequenced Personalized Learning Path (REC-11).
+   * POST /api/v1/recommendations/learning-path
+   */
+  public async requestLearningPath(payload: LearningPathRequest): Promise<LearningPathResponse> {
+    const rawData = await this.request<unknown>(
+      '/api/v1/recommendations/learning-path',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      },
+      true
+    )
+
+    const parseResult = LearningPathResponseSchema.safeParse(rawData)
+    if (!parseResult.success) {
+      console.error(`[RecommendationClient] Learning path response schema mismatch: ${parseResult.error.message}`)
+      throw new RecommendationServiceError(
+        'Recommendation service returned an invalid response format.',
         502,
         'SCHEMA_VALIDATION_ERROR'
       )
@@ -249,11 +279,7 @@ export class RecommendationMicroserviceClient {
    * GET /health
    */
   public async checkHealth(): Promise<{ status: string; service?: string; version?: string }> {
-    return this.request<{ status: string; service?: string; version?: string }>(
-      '/health',
-      { method: 'GET' },
-      false
-    )
+    return this.request<{ status: string; service?: string; version?: string }>('/health', { method: 'GET' }, false)
   }
 
   /**
@@ -278,4 +304,3 @@ export class RecommendationMicroserviceClient {
 }
 
 export const defaultRecommendationClient = new RecommendationMicroserviceClient()
-

@@ -61,6 +61,32 @@ enum EEnrollmentStatus {
   CANCELED  @map("canceled")
 }
 
+enum EPaymentMethod {
+  FREE                 @map("free")
+  SEPAY_BANK_TRANSFER  @map("sepay_bank_transfer")
+  MANUAL_BANK_TRANSFER @map("manual_bank_transfer")
+
+  @@map("payment_methods")
+}
+
+enum EPaymentTransactionStatus {
+  RECEIVED              @map("received")
+  SUCCESS               @map("success")
+  PENDING_MANUAL_REVIEW @map("pending_manual_review")
+  IGNORED               @map("ignored")
+
+  @@map("payment_transaction_statuses")
+}
+
+enum EPaymentWebhookStatus {
+  RECEIVED   @map("received")
+  PROCESSING @map("processing")
+  PROCESSED  @map("processed")
+  FAILED     @map("failed")
+
+  @@map("payment_webhook_statuses")
+}
+
 enum CommentStatus {
   APPROVED @map("approved")
   PENDING  @map("pending")
@@ -75,15 +101,16 @@ enum ERatingStatus {
 }
 
 enum ENotificationType {
-  COMMENT       @map("comment")
-  RATING        @map("rating")
-  ORDER         @map("order")
-  MESSAGE       @map("message")
-  SYSTEM        @map("system")
-  COURSE        @map("course")
-  LESSON        @map("lesson")
-  COMMENT_REPLY @map("comment_reply")
-  QUIZ          @map("quiz")
+  COMMENT        @map("comment")
+  RATING         @map("rating")
+  ORDER          @map("order")
+  MESSAGE        @map("message")
+  SYSTEM         @map("system")
+  COURSE         @map("course")
+  LESSON         @map("lesson")
+  COMMENT_REPLY  @map("comment_reply")
+  QUIZ           @map("quiz")
+  STUDY_REMINDER @map("study_reminder")
 }
 
 enum QuestionType {
@@ -107,6 +134,7 @@ enum XPTransactionType {
   QUIZ_COMPLETED            @map("quiz_completed")
   DAILY_STREAK              @map("daily_streak")
   CODING_EXERCISE_COMPLETED @map("coding_exercise_completed")
+  CODING_CLEAN_CODE_BONUS   @map("coding_clean_code_bonus")
 }
 
 enum ExerciseDifficulty {
@@ -179,6 +207,22 @@ enum AiJobStatus {
   @@map("ai_job_statuses")
 }
 
+enum AiTutorIndexStatus {
+  PENDING    @map("pending")
+  PROCESSING @map("processing")
+  COMPLETED  @map("completed")
+  FAILED     @map("failed")
+
+  @@map("ai_tutor_index_statuses")
+}
+
+enum AiTutorMessageRole {
+  USER      @map("user")
+  ASSISTANT @map("assistant")
+
+  @@map("ai_tutor_message_roles")
+}
+
 // ==========================================
 // MODELS
 // ==========================================
@@ -240,7 +284,22 @@ model User {
   requestedAiJobs       AiProcessingJob[]          @relation("UserRequestedAiJobs")
   telegramAccount       TelegramAccount?
   telegramLinkTokens    TelegramLinkToken[]
-  telegramReportSchedules TelegramReportSchedule[]
+  telegramReportSchedules     TelegramReportSchedule[]
+  aiTutorSessions             AiTutorSession[]
+  createdCommissionPolicies   CommissionPolicy[]           @relation("CommissionPolicyCreatedBy")
+  commissionActivationChanges CommissionActivationWindow[] @relation("CommissionActivationChangedBy")
+  teacherEarnings             TeacherEarning[]             @relation("TeacherEarnings")
+  teacherLedgerEntries        TeacherLedgerEntry[]         @relation("TeacherLedgerOwner")
+  createdTeacherLedgerEntries TeacherLedgerEntry[]         @relation("TeacherLedgerCreatedBy")
+  teacherPayouts              TeacherPayout[]              @relation("TeacherPayoutOwner")
+  paidTeacherPayouts          TeacherPayout[]              @relation("TeacherPayoutPaidByAdmin")
+  reviewedTeacherPayouts      TeacherPayout[]              @relation("TeacherPayoutReviewedByAdmin")
+  learningPaths               LearningPath[]
+  courseActivities            UserCourseActivity[]
+  dailyStreakLogs             UserDailyStreakLog[]
+  codingMentorFeedbacks       CodingMentorFeedback[]
+  studyReminderSetting        StudyReminderSetting?
+  studyReminderDeliveries     StudyReminderDelivery[]
 
   @@index([role])
   @@index([status])
@@ -322,7 +381,11 @@ model Course {
   conversations   Conversation[]
   videoUploads    VideoUpload[]
   codingExercises CodingExercise[]
-  aiJobs          AiProcessingJob[]
+  aiJobs                    AiProcessingJob[]
+  teacherEarnings           TeacherEarning[]
+  learningPathItems         LearningPathItem[]
+  userCourseActivities    UserCourseActivity[]
+  studyReminderDeliveries StudyReminderDelivery[]
 
   @@index([authorId])
   @@index([categoryId])
@@ -394,6 +457,11 @@ model Lesson {
   comments        Comment[]
   codingExercises CodingExercise[]
   aiJobs          AiProcessingJob[]
+
+  // AI Tutor Relations
+  chunks            LessonChunk[]
+  aiTutorIndexState AiTutorIndexState?
+  aiTutorSessions   AiTutorSession[]
 
   @@unique([slug, courseId])
   @@index([chapterId, order])
@@ -511,26 +579,37 @@ model QuizSubmissionAnswer {
 }
 
 model Order {
-  id             String       @id @default(uuid()) @db.Uuid
-  code           String       @unique @db.VarChar(50)
-  amount         Decimal      @db.Decimal(12, 2)
-  discount       Decimal      @default(0) @db.Decimal(12, 2)
-  total          Decimal      @db.Decimal(12, 2)
-  couponId       String?      @map("coupon_id") @db.Uuid
-  courseId       String?      @map("course_id") @db.Uuid
-  userId         String       @map("user_id") @db.Uuid
-  status         EOrderStatus @default(PENDING)
-  rejectedReason String?      @map("rejected_reason") @db.Text
-  rejectedAt     DateTime?    @map("rejected_at")
-  createdAt      DateTime     @default(now()) @map("created_at")
-  updatedAt      DateTime     @updatedAt @map("updated_at")
+  id             String          @id @default(uuid()) @db.Uuid
+  code           String          @unique @db.VarChar(50)
+  amount         Decimal         @db.Decimal(12, 2)
+  discount       Decimal         @default(0) @db.Decimal(12, 2)
+  total          Decimal         @db.Decimal(12, 2)
+  couponId       String?         @map("coupon_id") @db.Uuid
+  courseId       String?         @map("course_id") @db.Uuid
+  userId         String          @map("user_id") @db.Uuid
+  status         EOrderStatus    @default(PENDING)
+  rejectedReason String?         @map("rejected_reason") @db.Text
+  rejectedAt     DateTime?       @map("rejected_at")
 
-  coupon Coupon? @relation(fields: [couponId], references: [id], onDelete: SetNull)
-  course Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
-  user   User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  // Payment Integration Fields (Step 02)
+  paymentMethod  EPaymentMethod? @map("payment_method")
+  paymentCode    String?         @unique @map("payment_code") @db.VarChar(50)
+  paidAt         DateTime?       @map("paid_at")
+  expiresAt      DateTime?       @map("expires_at")
+
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  coupon               Coupon?              @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  course               Course?              @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  user                 User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  paymentTransactions  PaymentTransaction[]
+  teacherEarning       TeacherEarning?
 
   @@index([userId, courseId, status])
   @@index([courseId])
+  @@index([paymentCode])
+  @@index([expiresAt])
   @@map("orders")
 }
 
@@ -800,9 +879,10 @@ model CodingExercise {
   lesson      Lesson                     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   course      Course                     @relation(fields: [courseId], references: [id], onDelete: Cascade)
   createdBy   User                       @relation("CodingExerciseCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  revisions   CodingExerciseRevision[]
-  submissions CodingSubmission[]
-  completions CodingExerciseCompletion[]
+  revisions       CodingExerciseRevision[]
+  submissions     CodingSubmission[]
+  completions     CodingExerciseCompletion[]
+  mentorFeedbacks CodingMentorFeedback[]
 
   @@unique([lessonId, slug])
   @@index([lessonId, status])
@@ -880,8 +960,9 @@ model CodingSubmission {
   exercise    CodingExercise             @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
   revision    CodingExerciseRevision     @relation(fields: [revisionId], references: [id], onDelete: Restrict)
   user        User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
-  results     CodingTestResult[]
-  completions CodingExerciseCompletion[]
+  results        CodingTestResult[]
+  completions    CodingExerciseCompletion[]
+  mentorFeedback CodingMentorFeedback?
 
   @@index([userId, exerciseId, createdAt])
   @@index([exerciseId, status])
@@ -1056,4 +1137,542 @@ model TelegramReportDelivery {
   @@index([status, claimedAt])
   @@map("telegram_report_deliveries")
 }
+
+// ==========================================
+// AI TUTOR RAG DATABASE MODELS (STEP 02)
+// ==========================================
+
+model LessonChunk {
+  id             String                      @id @default(uuid()) @db.Uuid
+  lessonId       String                      @map("lesson_id") @db.Uuid
+  chunkIndex     Int                         @map("chunk_index")
+  content        String                      @db.Text
+  startTime      Float                       @map("start_time")
+  endTime        Float                       @map("end_time")
+  embedding      Unsupported("vector(384)")?
+  contentHash    String                      @map("content_hash") @db.VarChar(64)
+  embeddingModel String                      @map("embedding_model") @db.VarChar(100)
+  createdAt      DateTime                    @default(now()) @map("created_at")
+  updatedAt      DateTime                    @updatedAt @map("updated_at")
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([lessonId, contentHash, chunkIndex])
+  @@index([lessonId])
+  @@map("lesson_chunks")
+}
+
+model AiTutorIndexState {
+  id             String             @id @default(uuid()) @db.Uuid
+  lessonId       String             @unique @map("lesson_id") @db.Uuid
+  contentHash    String             @map("content_hash") @db.VarChar(64)
+  embeddingModel String             @default("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2") @map("embedding_model") @db.VarChar(100)
+  status         AiTutorIndexStatus @default(PENDING)
+  chunkCount     Int                @default(0) @map("chunk_count")
+  errorMessage   String?            @map("error_message") @db.Text
+  indexedAt      DateTime?          @map("indexed_at")
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("ai_tutor_index_states")
+}
+
+model AiTutorSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  lessonId  String   @map("lesson_id") @db.Uuid
+  title     String   @default("Cuộc trò chuyện mới") @db.VarChar(255)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson   Lesson           @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  messages AiTutorMessage[]
+
+  @@index([userId, lessonId])
+  @@index([lessonId])
+  @@index([userId, updatedAt])
+  @@map("ai_tutor_sessions")
+}
+
+model AiTutorMessage {
+  id               String             @id @default(uuid()) @db.Uuid
+  sessionId        String             @map("session_id") @db.Uuid
+  role             AiTutorMessageRole
+  content          String             @db.Text
+  citations        Json               @default("[]") @db.JsonB
+  promptTokens     Int?               @map("prompt_tokens")
+  completionTokens Int?               @map("completion_tokens")
+  createdAt        DateTime           @default(now()) @map("created_at")
+
+  session AiTutorSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("ai_tutor_messages")
+}
+
+// ==========================================
+// SEPAY PAYMENT INTEGRATION MODELS (STEP 02)
+// ==========================================
+
+model PaymentTransaction {
+  id                 String                    @id @default(uuid()) @db.Uuid
+  provider           String                    @default("sepay") @db.VarChar(50)
+  sepayTransactionId BigInt                    @unique @map("sepay_transaction_id")
+  orderId            String?                   @map("order_id") @db.Uuid
+  gateway            String?                   @db.VarChar(50)
+  transactionDate    DateTime?                 @map("transaction_date")
+  accountNumber      String                    @map("account_number") @db.VarChar(50)
+  subAccount         String?                   @map("sub_account") @db.VarChar(50)
+  transferType       String                    @map("transfer_type") @db.VarChar(10)
+  transferAmount     Decimal                   @map("transfer_amount") @db.Decimal(12, 2)
+  accumulated        Decimal?                  @db.Decimal(14, 2)
+  paymentCode        String?                   @map("payment_code") @db.VarChar(50)
+  content            String                    @db.Text
+  referenceCode      String?                   @map("reference_code") @db.VarChar(100)
+  description        String?                   @db.Text
+  status             EPaymentTransactionStatus @default(RECEIVED)
+  notes              String?                   @db.Text
+  rawPayload         Json                      @map("raw_payload") @db.JsonB
+  createdAt          DateTime                  @default(now()) @map("created_at")
+  processedAt        DateTime?                 @map("processed_at")
+
+  order          Order?          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  teacherEarning TeacherEarning?
+
+  @@index([orderId])
+  @@index([sepayTransactionId])
+  @@index([paymentCode])
+  @@index([accountNumber])
+  @@index([status])
+  @@index([createdAt])
+  @@map("payment_transactions")
+}
+
+model PaymentWebhookEvent {
+  id                    String                @id @default(uuid()) @db.Uuid
+  provider              String                @default("sepay") @db.VarChar(50)
+  providerTransactionId BigInt                @unique @map("provider_transaction_id")
+  payload               Json                  @db.JsonB
+  status                EPaymentWebhookStatus @default(RECEIVED)
+  receivedAt            DateTime              @default(now()) @map("received_at")
+  processingStartedAt   DateTime?             @map("processing_started_at")
+  processedAt           DateTime?             @map("processed_at")
+  attemptCount          Int                   @default(0) @map("attempt_count")
+  lastError             String?               @map("last_error") @db.Text
+  nextRetryAt           DateTime?             @map("next_retry_at")
+
+  @@index([providerTransactionId])
+  @@index([status])
+  @@index([receivedAt])
+  @@index([nextRetryAt])
+  @@map("payment_webhook_events")
+}
+
+// ==========================================
+// TEACHER COMMISSION & EARNINGS FOUNDATION (STEP 09.1)
+// ==========================================
+
+enum ECommissionPolicyStatus {
+  ACTIVE     @map("active")
+  SUPERSEDED @map("superseded")
+
+  @@map("commission_policy_statuses")
+}
+
+enum ECommissionCompletionSource {
+  SEPAY_WEBHOOK @map("sepay_webhook")
+
+  @@map("commission_completion_sources")
+}
+
+enum ETeacherEarningStatus {
+  PENDING   @map("pending")
+  AVAILABLE @map("available")
+
+  @@map("teacher_earning_statuses")
+}
+
+enum ETeacherLedgerEntryType {
+  EARNING_RECOGNIZED @map("earning_recognized")
+  EARNING_RELEASED   @map("earning_released")
+  PAYOUT_REQUESTED   @map("payout_requested")
+  PAYOUT_RELEASED    @map("payout_released")
+  PAYOUT_PAID        @map("payout_paid")
+
+  @@map("teacher_ledger_entry_types")
+}
+
+enum ETeacherPayoutStatus {
+  REQUESTED @map("requested")
+  APPROVED  @map("approved")
+  PAID      @map("paid")
+  REJECTED  @map("rejected")
+  CANCELED  @map("canceled")
+
+  @@map("teacher_payout_statuses")
+}
+
+model CommissionActivationWindow {
+  id             String    @id @default(uuid()) @db.Uuid
+  enabled        Boolean
+  effectiveFrom  DateTime  @map("effective_from")
+  effectiveUntil DateTime? @map("effective_until")
+  changedById    String    @map("changed_by_id") @db.Uuid
+  reason         String    @db.Text
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  changedBy User @relation("CommissionActivationChangedBy", fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([effectiveFrom, effectiveUntil])
+  @@map("commission_activation_windows")
+}
+
+model CommissionPolicy {
+  id                String                  @id @default(uuid()) @db.Uuid
+  version           Int                     @unique
+  name              String                  @db.VarChar(120)
+  teacherRateBps    Int                     @map("teacher_rate_bps")
+  platformRateBps   Int                     @map("platform_rate_bps")
+  holdingPeriodDays Int                     @default(7) @map("holding_period_days")
+  status            ECommissionPolicyStatus @default(ACTIVE)
+  effectiveFrom     DateTime                @map("effective_from")
+  effectiveUntil    DateTime?               @map("effective_until")
+  notes             String?                 @db.Text
+  createdById       String                  @map("created_by_id") @db.Uuid
+  createdAt         DateTime                @default(now()) @map("created_at")
+
+  createdBy User             @relation("CommissionPolicyCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  earnings  TeacherEarning[]
+
+  @@index([status, effectiveFrom])
+  @@map("commission_policies")
+}
+
+model TeacherEarning {
+  id                        String                      @id @default(uuid()) @db.Uuid
+  orderId                   String                      @unique @map("order_id") @db.Uuid
+  paymentTransactionId      String                      @unique @map("payment_transaction_id") @db.Uuid
+  teacherId                 String                      @map("teacher_id") @db.Uuid
+  courseId                  String?                     @map("course_id") @db.Uuid
+  originalCourseId          String                      @map("original_course_id") @db.Uuid
+  courseTitleSnapshot       String                      @map("course_title_snapshot") @db.VarChar(255)
+  commissionPolicyId        String                      @map("commission_policy_id") @db.Uuid
+  commissionPolicyVersion   Int                         @map("commission_policy_version")
+  holdingPeriodDaysSnapshot Int                         @map("holding_period_days_snapshot")
+  completionSource          ECommissionCompletionSource @map("completion_source")
+  paymentMethodSnapshot     EPaymentMethod              @map("payment_method_snapshot")
+  currency                  String                      @default("VND") @db.VarChar(10)
+
+  grossAmount               Decimal                     @map("gross_amount") @db.Decimal(12, 2)
+  discountAmount            Decimal                     @map("discount_amount") @db.Decimal(12, 2)
+  commissionBase            Decimal                     @map("commission_base") @db.Decimal(12, 2)
+  teacherRateBps            Int                         @map("teacher_rate_bps")
+  platformRateBps           Int                         @map("platform_rate_bps")
+  teacherAmount             Decimal                     @map("teacher_amount") @db.Decimal(12, 2)
+  platformAmount            Decimal                     @map("platform_amount") @db.Decimal(12, 2)
+
+  status                    ETeacherEarningStatus       @default(PENDING)
+  recognizedAt              DateTime                    @map("recognized_at")
+  availableAt               DateTime                    @map("available_at")
+  releasedAt                DateTime?                   @map("released_at")
+  createdAt                 DateTime                    @default(now()) @map("created_at")
+  updatedAt                 DateTime                    @updatedAt @map("updated_at")
+
+  order              Order                @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  paymentTransaction PaymentTransaction   @relation(fields: [paymentTransactionId], references: [id], onDelete: Restrict)
+  teacher            User                 @relation("TeacherEarnings", fields: [teacherId], references: [id], onDelete: Restrict)
+  course             Course?              @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  commissionPolicy   CommissionPolicy     @relation(fields: [commissionPolicyId], references: [id], onDelete: Restrict)
+  ledgerEntries      TeacherLedgerEntry[]
+
+  @@unique([id, teacherId])
+  @@index([teacherId, status, recognizedAt])
+  @@index([status, availableAt, id])
+  @@index([courseId])
+  @@index([commissionPolicyId])
+  @@index([recognizedAt])
+  @@map("teacher_earnings")
+}
+
+model TeacherPayout {
+  id                String               @id @default(uuid()) @db.Uuid
+  code              String               @unique @db.VarChar(32)
+  teacherId         String               @map("teacher_id") @db.Uuid
+  currency          String               @default("VND") @db.VarChar(3)
+  amount            BigInt
+
+  // Immutable bank destination snapshot captured at request time
+  bankName          String               @map("bank_name") @db.VarChar(120)
+  bankAccountNumber String               @map("bank_account_number") @db.VarChar(50)
+  bankAccountHolder String               @map("bank_account_holder") @db.VarChar(120)
+  bankBranch        String?              @map("bank_branch") @db.VarChar(120)
+
+  status            ETeacherPayoutStatus @default(REQUESTED)
+
+  // External bank transfer settlement evidence (mandatory for PAID)
+  paymentReference  String?              @unique @map("payment_reference") @db.VarChar(128)
+  paymentProofUrl   String?              @map("payment_proof_url") @db.Text
+  paidAt            DateTime?            @map("paid_at") @db.Timestamptz(3)
+  paidByAdminId     String?              @map("paid_by_admin_id") @db.Uuid
+
+  // Review, rejection & cancellation audit metadata
+  teacherNote       String?              @map("teacher_note") @db.VarChar(500)
+  adminNote         String?              @map("admin_note") @db.VarChar(500)
+  rejectionReason   String?              @map("rejection_reason") @db.VarChar(500)
+  reviewedAt        DateTime?            @map("reviewed_at") @db.Timestamptz(3)
+  reviewedByAdminId String?              @map("reviewed_by_admin_id") @db.Uuid
+  canceledAt        DateTime?            @map("canceled_at") @db.Timestamptz(3)
+
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  teacher         User                 @relation("TeacherPayoutOwner", fields: [teacherId], references: [id], onDelete: Restrict)
+  paidByAdmin     User?                @relation("TeacherPayoutPaidByAdmin", fields: [paidByAdminId], references: [id], onDelete: Restrict)
+  reviewedByAdmin User?                @relation("TeacherPayoutReviewedByAdmin", fields: [reviewedByAdminId], references: [id], onDelete: Restrict)
+  ledgerEntries   TeacherLedgerEntry[]
+
+  @@unique([id, teacherId])
+  @@index([teacherId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([paidByAdminId])
+  @@index([reviewedByAdminId])
+  @@map("teacher_payouts")
+}
+
+model TeacherLedgerEntry {
+  id             String                  @id @default(uuid()) @db.Uuid
+  teacherId      String                  @map("teacher_id") @db.Uuid
+  earningId      String?                 @map("earning_id") @db.Uuid
+  payoutId       String?                 @map("payout_id") @db.Uuid
+  entryType      ETeacherLedgerEntryType @map("entry_type")
+  currency       String                  @default("VND") @db.VarChar(10)
+
+  pendingDelta   Decimal                 @default(0) @map("pending_delta") @db.Decimal(12, 2)
+  availableDelta Decimal                 @default(0) @map("available_delta") @db.Decimal(12, 2)
+  reservedDelta  Decimal                 @default(0) @map("reserved_delta") @db.Decimal(12, 2)
+  paidOutDelta   Decimal                 @default(0) @map("paid_out_delta") @db.Decimal(12, 2)
+
+  idempotencyKey String                  @unique @map("idempotency_key") @db.VarChar(160)
+  reason         String?                 @db.Text
+  createdById    String?                 @map("created_by_id") @db.Uuid
+  createdAt      DateTime                @default(now()) @map("created_at")
+
+  teacher   User            @relation("TeacherLedgerOwner", fields: [teacherId], references: [id], onDelete: Restrict)
+  earning   TeacherEarning? @relation(fields: [earningId, teacherId], references: [id, teacherId], onDelete: Restrict)
+  payout    TeacherPayout?  @relation(fields: [payoutId, teacherId], references: [id, teacherId], onDelete: Restrict)
+  createdBy User?           @relation("TeacherLedgerCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([teacherId, createdAt, id])
+  @@index([earningId])
+  @@index([payoutId])
+  @@index([entryType, createdAt])
+  @@map("teacher_ledger_entries")
+}
+
+// Singleton coordination version row for SERIALIZABLE commission config synchronization (STEP 09.2)
+model CommissionConfigState {
+  id            Int      @id @default(1)
+  configVersion BigInt   @default(1) @map("config_version")
+  updatedAt     DateTime @default(now()) @map("updated_at")
+
+  @@map("commission_config_state")
+}
+
+// ==========================================
+// PERSONALIZED LEARNING PATHS (REC-12)
+// ==========================================
+
+model LearningPath {
+  id                     String   @id @default(uuid()) @db.Uuid
+  userId                 String   @map("user_id") @db.Uuid
+  targetGoal             String?  @map("target_goal") @db.VarChar(300)
+  currentLevel           String   @map("current_level") @db.VarChar(20)
+  weeklyHours            Float    @default(6.0) @map("weekly_hours")
+  preferredCategoryNames String[] @default([]) @map("preferred_category_names")
+  preferredTopics        String[] @default([]) @map("preferred_topics")
+  strategyUsed           String   @map("strategy_used") @db.VarChar(50)
+  isActive               Boolean  @default(true) @map("is_active")
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  user  User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items LearningPathItem[]
+
+  @@index([userId, isActive])
+  @@map("learning_paths")
+}
+
+model LearningPathItem {
+  id             String @id @default(uuid()) @db.Uuid
+  learningPathId String @map("learning_path_id") @db.Uuid
+  courseId       String @map("course_id") @db.Uuid
+  stepOrder      Int    @map("step_order")
+  stageIndex     Int    @map("stage_index")
+  stageLabel     String @map("stage_label") @db.VarChar(120)
+  estimatedHours Float  @map("estimated_hours")
+  relevanceScore Float  @map("relevance_score")
+  explanation    String @db.Text
+
+  learningPath LearningPath @relation(fields: [learningPathId], references: [id], onDelete: Cascade)
+  course       Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([learningPathId, stepOrder])
+  @@unique([learningPathId, courseId])
+  @@map("learning_path_items")
+}
+
+// ==========================================
+// STUDY REMINDER V2 & COURSE ACTIVITY TRACKING
+// ==========================================
+
+model UserCourseActivity {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  courseId         String    @map("course_id") @db.Uuid
+  lastActivityAt   DateTime? @map("last_activity_at")
+  lastActivityType String?   @map("last_activity_type") @db.VarChar(40)
+  lastRemindedAt   DateTime? @map("last_reminded_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@index([userId, lastActivityAt])
+  @@index([courseId])
+  @@map("user_course_activities")
+}
+
+model StudyReminderSetting {
+  id                      String    @id @default(uuid()) @db.Uuid
+  userId                  String    @unique @map("user_id") @db.Uuid
+  isEnabled               Boolean   @default(false) @map("is_enabled")
+  reminderTime            String    @default("20:00") @map("reminder_time") @db.VarChar(5)
+  daysOfWeek              Int[]     @default([1, 2, 3, 4, 5, 6, 7]) @map("days_of_week")
+  timezone                String    @default("Asia/Ho_Chi_Minh") @db.VarChar(50)
+  channelInApp            Boolean   @default(true) @map("channel_in_app")
+  channelEmail            Boolean   @default(false) @map("channel_email")
+  streakAtRiskEnabled     Boolean   @default(true) @map("streak_at_risk_enabled")
+  inactivityDaysThreshold Int       @default(3) @map("inactivity_days_threshold")
+  nextRunAt               DateTime? @map("next_run_at")
+  lastRemindedAt          DateTime? @map("last_reminded_at")
+  processingLockedAt      DateTime? @map("processing_locked_at")
+  processingLockId        String?   @map("processing_lock_id") @db.VarChar(64)
+  createdAt               DateTime  @default(now()) @map("created_at")
+  updatedAt               DateTime  @updatedAt @map("updated_at")
+
+  user       User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries StudyReminderDelivery[]
+
+  @@index([isEnabled, nextRunAt])
+  @@index([processingLockedAt])
+  @@map("study_reminder_settings")
+}
+
+model StudyReminderDelivery {
+  id                  String    @id @default(uuid()) @db.Uuid
+  userId              String    @map("user_id") @db.Uuid
+  settingId           String    @map("setting_id") @db.Uuid
+  selectedCourseId    String?   @map("selected_course_id") @db.Uuid
+  reminderType        String    @map("reminder_type") @db.VarChar(30)
+  channel             String    @map("channel") @db.VarChar(20)
+  periodKey           String    @map("period_key") @db.VarChar(80)
+  status              String    @default("CLAIMED") @map("status") @db.VarChar(20)
+  attemptCount        Int       @default(1) @map("attempt_count")
+  skipOrFailureReason String?   @map("skip_or_failure_reason") @db.Text
+  metadata            Json?     @map("metadata")
+  claimedAt           DateTime  @default(now()) @map("claimed_at")
+  sentAt              DateTime? @map("sent_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  setting        StudyReminderSetting @relation(fields: [settingId], references: [id], onDelete: Cascade)
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  selectedCourse Course?              @relation(fields: [selectedCourseId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, reminderType, channel, periodKey])
+  @@index([userId, createdAt])
+  @@index([status, claimedAt])
+  @@index([selectedCourseId])
+  @@map("study_reminder_deliveries")
+}
+
+// ==========================================
+// STREAK V2 — DAILY STREAK LOGS
+// ==========================================
+
+enum StreakDayStatus {
+  COMPLETED @map("completed")
+  FROZEN    @map("frozen")
+
+  @@map("streak_day_statuses")
+}
+
+model UserDailyStreakLog {
+  id              String          @id @default(uuid()) @db.Uuid
+  userId          String          @map("user_id") @db.Uuid
+  activityDate    String          @map("activity_date") @db.VarChar(10) // YYYY-MM-DD (Asia/Ho_Chi_Minh)
+  status          StreakDayStatus @default(COMPLETED)
+  streakDayNumber Int             @default(1) @map("streak_day_number")
+  activityCount   Int             @default(1) @map("activity_count")
+  lessonCount     Int             @default(0) @map("lesson_count")
+  quizCount       Int             @default(0) @map("quiz_count")
+  codingCount     Int             @default(0) @map("coding_count")
+  xpAwarded       Int             @default(0) @map("xp_awarded")
+  firstActivityAt DateTime        @default(now()) @map("first_activity_at")
+  lastActivityAt  DateTime        @default(now()) @map("last_activity_at")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, activityDate])
+  @@index([userId, activityDate])
+  @@map("user_daily_streak_logs")
+}
+
+// ==========================================
+// AI SOCRATIC CODE MENTOR (MENTOR-01)
+// ==========================================
+
+enum CodingMentorMode {
+  SOCRATIC_DEBUG    @map("socratic_debug")
+  CLEAN_CODE_REVIEW @map("clean_code_review")
+
+  @@map("coding_mentor_modes")
+}
+
+model CodingMentorFeedback {
+  id                  String           @id @default(uuid()) @db.Uuid
+  submissionId        String           @unique @map("submission_id") @db.Uuid
+  userId              String           @map("user_id") @db.Uuid
+  exerciseId          String           @map("exercise_id") @db.Uuid
+  mode                CodingMentorMode
+  cleanCodeScore      Int?             @map("clean_code_score")
+  isOptimalComplexity Boolean?         @map("is_optimal_complexity")
+  timeComplexity      String?          @map("time_complexity") @db.VarChar(64)
+  spaceComplexity     String?          @map("space_complexity") @db.VarChar(64)
+  feedbackPayload     Json             @map("feedback_payload")
+  bonusXpAwarded      Int              @default(0) @map("bonus_xp_awarded")
+  modelId             String           @map("model_id") @db.VarChar(80)
+  promptVersion       String           @default("v1") @map("prompt_version") @db.VarChar(20)
+  latencyMs           Int?             @map("latency_ms")
+  createdAt           DateTime         @default(now()) @map("created_at")
+  updatedAt           DateTime         @updatedAt @map("updated_at")
+
+  submission CodingSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise   CodingExercise   @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([exerciseId])
+  @@map("coding_mentor_feedbacks")
+}
+
 

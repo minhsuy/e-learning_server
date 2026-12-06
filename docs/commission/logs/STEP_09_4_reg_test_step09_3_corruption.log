@@ -1,0 +1,11 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+
+=== STEP 09.3 CORRUPTION RECONCILIATION SUITE (DB: tmdemy_step093_corrupt_368d855f96ab) ===
+{"component":"commission","event":"reconciliation_completed","durationMs":22,"anomalyCount":6,"status":"INCONSISTENT"}
+PASS [RECONCILIATION] GC1. Opposite signed discrepancies (+1000 Teacher 1, -1000 Teacher 2) yield signed=0, absolute=2000, status=INCONSISTENT
+{"component":"commission","event":"reconciliation_completed","durationMs":13,"anomalyCount":15,"status":"INCONSISTENT"}
+{"component":"commission","event":"reconciliation_completed","durationMs":14,"anomalyCount":15,"status":"INCONSISTENT"}
+PASS [RECONCILIATION] GC2. Detects missing rec/release ledger, negative balance, unexpected reserved, wrong teacher attribution, policy/activation mismatch, bounded maxAnomalies without false PASS
+
+CORRUPTION RECONCILIATION SUMMARY: passed=2, failed=0

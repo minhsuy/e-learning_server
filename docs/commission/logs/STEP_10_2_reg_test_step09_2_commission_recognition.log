@@ -1,0 +1,191 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  suppress all logs with { quiet: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  suppress all logs with { quiet: true }
+[SAFETY] Verified isolated PostgreSQL DB via SELECT current_database(): tmdemy_step092_test_c6c9048cc44b
+
+--- GROUP G (Part 1): First Activation & Initial Policy Concurrency (Empty Tables) ---
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+{"component":"commission","event":"commission_recognized","orderId":"75ff9940-3883-4280-8978-d6c517963a1f","paymentTransactionId":"f5df20cf-a188-4912-8f54-778c58d77707","earningId":"b1121552-e51c-4e09-8425-b2f6ed0eed68","policyVersion":1,"outcome":"PENDING","durationMs":204}
+PASS [CONCURRENCY] G1. Settlement racing with initial policy + first activation (empty tables): stale SERIALIZABLE snapshot retries via 40001 and commits under newly activated window
+
+--- GROUP A: Activation & Eligibility ---
+{"component":"commission","event":"commission_feature_disabled","orderId":"a2af1e5b-0a60-4309-8e10-9ee9bb666460","paymentTransactionId":"9932013b-82b0-4831-9c99-1ff2bce350a2","reason":"FEATURE_DISABLED","durationMs":19}
+{"component":"commission","event":"commission_recognized","orderId":"bdcff123-673b-4447-8b22-90f89d3d3d21","paymentTransactionId":"efd1fde1-c734-4722-a315-75d956306658","earningId":"f05bb2b3-e81e-4896-9977-a4df97cf94d6","policyVersion":1,"outcome":"PENDING","durationMs":24}
+PASS [INTEGRATION] A1. Deactivation preserves existing earnings; settlement while disabled skips commission & commits payment normally
+PASS [INTEGRATION] A2. Half-open activation boundaries [effectiveFrom, effectiveUntil) verified: start inclusive, end exclusive, before-initial excluded
+PASS [INTEGRATION] A3. Excluded business cases (Manual approval, FREE order, Underpayment, Overpayment, Unmatched transfer) create ZERO earnings
+
+--- GROUP B & C: Exact Monetary Recognition & Earning Lifecycles ---
+{"component":"commission","event":"commission_recognized","orderId":"7a1cfb5b-1095-40f3-946a-1d4490ebd05e","paymentTransactionId":"ebf06011-0932-46da-a658-40f23ea330f5","earningId":"1c0ce31a-657b-4f77-8dc5-cc8c40088c09","policyVersion":1,"outcome":"PENDING","durationMs":30}
+{"component":"commission","event":"commission_recognized","orderId":"735320ca-0117-4b7a-9096-326961968a35","paymentTransactionId":"cb44a4b1-c0b4-4fca-80d7-4bb7ed45cef5","earningId":"2c13b776-c4ff-45cc-afda-e90a67175f45","policyVersion":1,"outcome":"PENDING","durationMs":26}
+{"component":"commission","event":"commission_recognized","orderId":"acc71390-8229-4028-a6b6-495ea5aa4272","paymentTransactionId":"89209709-2f61-440a-941a-0cf83d584012","earningId":"1a64208e-4feb-4f37-a29f-dfe862bd1fd7","policyVersion":1,"outcome":"PENDING","durationMs":25}
+{"component":"commission","event":"commission_recognized","orderId":"197faf21-adda-46d3-bee7-df2d7b95891a","paymentTransactionId":"9ad746c8-1104-4357-b3d8-b41cff3a913e","earningId":"88ffac06-a9f4-4eed-8479-52130dd63bb0","policyVersion":1,"outcome":"AVAILABLE","durationMs":22}
+{"component":"commission","event":"commission_recognized","orderId":"5adf4a3a-e9cd-44df-8773-75850b5c43d9","paymentTransactionId":"f564eb32-7dd9-4a83-bb43-a595e6ffafd7","earningId":"c509410a-13bb-4340-a371-063eda1cfa70","policyVersion":1,"outcome":"PENDING","durationMs":22}
+PASS [INTEGRATION] B1/C1. Exact recognition: 400k post-discount (7d PENDING), 100,001 @ 10%, 99,999 @ 12.55%, 1 VND zero-share (0 ledger), max 9,999,999,999 VND
+{"component":"commission","event":"commission_recognized","orderId":"fe1721bc-2e74-41be-b522-c1c4b9f88eba","paymentTransactionId":"5b9b257a-6011-48b7-ba1c-646a3c0fc215","earningId":"639dbe89-9720-407f-a257-02ef30083110","policyVersion":2,"outcome":"AVAILABLE","durationMs":22}
+{"component":"commission","event":"commission_recognized","orderId":"6faf9b93-c226-4d0d-a94e-fc6439f088d6","paymentTransactionId":"0df2f0d7-edf1-4355-bdb4-50cd4aefd3c2","earningId":"deb7eba8-cc72-4e8b-81a0-205b538c012d","policyVersion":3,"outcome":"AVAILABLE","durationMs":20}
+{"component":"commission","event":"commission_recognized","orderId":"426cfed6-1f51-4cef-979a-83b049254c66","paymentTransactionId":"27cf7c59-6045-4163-8de2-32325b1a3dc2","earningId":"bd98b5ff-9a80-43f1-8b0c-defdda9056a3","policyVersion":4,"outcome":"PENDING","durationMs":23}
+PASS [INTEGRATION] B2/C2. Policy variants: 8000/2000 (0-day AVAILABLE), 0/10000 (zero-share), 10000/0 (30-day PENDING); historical v1 earnings immutable
+
+--- GROUP D: Seller Ownership, Inactive Teacher & Course Snapshot Immutability ---
+{"component":"commission","event":"commission_recognized","orderId":"d19035b1-296a-4820-a969-2b2caf3a457f","paymentTransactionId":"a581857b-d628-4e75-9a50-17c28c58222e","earningId":"add938a2-d048-4e55-a75e-b8a3ad22c8ce","policyVersion":5,"outcome":"PENDING","durationMs":21}
+{"component":"commission","event":"commission_recognized","orderId":"ad4fc4c9-9433-49ee-a105-08b494fd107e","paymentTransactionId":"32c674b0-bdf2-4f51-b067-ab85eac264e2","earningId":"7b399339-b277-436b-ad31-6ccda95522d5","policyVersion":5,"outcome":"PENDING","durationMs":22}
+PASS [INTEGRATION] D1. Inactive Teacher retains rightful earning obligation; subsequent Course transfer, rename & delete preserve historical snapshot
+
+--- GROUP E: Idempotency & Conflict Integrity ---
+{"component":"commission","event":"commission_recognized","orderId":"56b04374-4054-4c7b-a039-f208e8b8a800","paymentTransactionId":"a0e585b4-ffd1-413a-b5aa-8e4032be4703","earningId":"f167409f-7ff9-40bf-bfa3-4c976c406fc2","policyVersion":5,"outcome":"PENDING","durationMs":28}
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+PASS [INTEGRATION] E1. Duplicate webhook replays, concurrent duplicate delivery, idempotent recognizeOrderCommissionTx & conflict detection
+
+--- GROUP F: Atomic Settlement Rollback Boundaries ---
+prisma:error transaction failed to commit
+PASS [INTEGRATION] F1. Fault before earning, after earning before ledger, during ledger, and deferred DB constraint failure ALL roll back Order/Enrollment/Coupon/Course/PaymentTx/Earning/Ledger completely while preserving durable webhook inbox
+
+--- GROUP G (Part 2): Real Two-Connection Concurrency Races ---
+prisma:error 
+Invalid `prisma.notification.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+prisma:error transaction failed to commit
+{"component":"commission","event":"commission_recognized","orderId":"02021abf-ce35-4088-aa33-e1fd44130b2b","paymentTransactionId":"f9d339b3-eca9-43f0-82d8-7c4a3583ce98","earningId":"928c49a7-f0ae-4dc6-a1b3-2e3a0b3834e2","policyVersion":5,"outcome":"PENDING","durationMs":28}
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+{"component":"commission","event":"commission_recognized","orderId":"faf81beb-95d5-4915-a5a1-b242f0183a64","paymentTransactionId":"1d084e6f-667a-4cb5-87ca-37e585e6dbeb","earningId":"0946e7bf-2a2e-42ca-8988-67b9e061d1fd","policyVersion":5,"outcome":"PENDING","durationMs":51}
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+{"component":"commission","event":"commission_recognized","orderId":"fb2b171e-87aa-4380-a5ca-c9887f465521","paymentTransactionId":"da21ebcb-746d-4a8b-830e-58fe626a97ff","earningId":"569a878e-0b4f-466e-9e90-43cf7734bdb6","policyVersion":5,"outcome":"PENDING","durationMs":102}
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+{"component":"commission","event":"commission_recognized","orderId":"702f3ab9-950f-44c6-ada9-57f16c7c888d","paymentTransactionId":"4f47786c-19a9-4dd9-951c-a58ef029ebf7","earningId":"2d990fc2-cc25-42ea-b71a-3663d2efadbc","policyVersion":5,"outcome":"PENDING","durationMs":155}
+PASS [CONCURRENCY] G2. Multiple independent successful payments run concurrently under shared lock and all commit accurately
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+{"component":"commission","event":"commission_recognized","orderId":"dd864a4c-e885-4e84-96ab-cb2df00ebd11","paymentTransactionId":"1ecb9d0e-3f18-4da0-aaab-c0a4167fe2af","earningId":"02f32011-9554-49b0-b270-6954cda5ed4b","policyVersion":6,"outcome":"PENDING","durationMs":164}
+PASS [CONCURRENCY] G3. Settlement racing with Policy Replacement (v5 -> v6 80/20): stale snapshot retries via 40001 and commits with exact v6 policy & valid interval
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+{"component":"commission","event":"commission_feature_disabled","orderId":"6002c877-879c-4f97-8350-1a6de0925a19","paymentTransactionId":"1e7086ed-994c-4e36-bcf0-e05709101e6a","reason":"FEATURE_DISABLED","durationMs":173}
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+{"component":"commission","event":"commission_recognized","orderId":"b45c373f-6a2a-437b-b6e2-5fcf53a59c72","paymentTransactionId":"9bfda91d-ed21-4e95-a0a8-4e779aecb575","earningId":"a04a6406-3cbb-4842-a217-88d25aa2a647","policyVersion":6,"outcome":"PENDING","durationMs":151}
+PASS [CONCURRENCY] G4. Settlement racing with Commission Deactivation & Reactivation: stale snapshot retries via 40001 and honors newly committed state
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+{"component":"commission","event":"commission_recognized","orderId":"4294815c-c99c-4c13-9d75-f7cb943d2913","paymentTransactionId":"4fd05391-9f07-45a7-a4bf-77e263aa5eec","earningId":"3e72ec78-b58b-454c-aaab-f842868a07ed","policyVersion":6,"outcome":"PENDING","durationMs":160}
+PASS [CONCURRENCY] G5. Settlement racing with Course ownership transfer (Teacher A -> Teacher B): courses FOR SHARE serializes ownership cleanly
+
+--- GROUP H: Durable Webhook Worker Recovery & Exhaustion ---
+{"component":"commission","event":"commission_recognized","orderId":"18255ce6-7fd1-43c4-947a-0043d8417f7d","paymentTransactionId":"13ac8ac8-8dd9-45fd-8719-71ba6130484d","earningId":"87019c06-12da-418f-8d81-574d5b1dd1c8","policyVersion":7,"outcome":"PENDING","durationMs":24}
+PASS [RECOVERY] H1. Enabled-without-policy rolls back settlement, preserves durable inbox FAILED, recovers cleanly via worker once policy is restored, and surfaces retry exhaustion
+
+--- GROUP I & J: Legacy Compatibility & Database Recognition Invariants ---
+PASS [INTEGRATION] I1. Expired SePay order late webhook preserves PaymentTransaction PENDING_MANUAL_REVIEW without creating earnings; legacy fractional historical order untouched
+prisma:error transaction failed to commit
+prisma:error 
+Invalid `prisma.teacherEarning.create()` invocation:
+
+
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "TeacherEarning.recognized_at falls outside referenced CommissionPolicy effective interval", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+prisma:error 
+Invalid `prisma.teacherEarning.create()` invocation:
+
+
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "TeacherEarning.recognized_at requires an enabled CommissionActivationWindow", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+PASS [DB] J1. Direct DB recognition invariants (Migration #20): positive earning without ledger aborts at COMMIT; policy interval & activation window enforced at DB level
+
+--- SECTION 25: Financial Acceptance Dataset (Exact Conservation Proof) ---
+{"component":"commission","event":"commission_recognized","orderId":"6f1a2985-1a07-438d-8435-be94d591a8af","paymentTransactionId":"221010b8-4ecd-4d22-9bef-638e0c1821f0","earningId":"de45dd7f-38d5-4d21-bd44-f001339a532d","policyVersion":7,"outcome":"PENDING","durationMs":25}
+{"component":"commission","event":"commission_recognized","orderId":"d53a4f04-c3a5-4ef9-9fca-a8fc50575e8e","paymentTransactionId":"e7fe65ba-0376-4227-835b-22d8aeb46d5f","earningId":"0f6b049d-1e0b-476e-a416-c15ff618ec81","policyVersion":7,"outcome":"PENDING","durationMs":23}
+{"component":"commission","event":"commission_recognized","orderId":"ea5b04ec-d025-4f9c-8cb1-638b17a9ca9d","paymentTransactionId":"6a392690-b174-4941-9dea-c30533aaef04","earningId":"8a895b03-313c-440c-95eb-52a67f464aaf","policyVersion":7,"outcome":"AVAILABLE","durationMs":24}
+{"component":"commission","event":"commission_recognized","orderId":"9ed6a9e3-3876-44c0-ada3-65746f469f53","paymentTransactionId":"0d979fae-163e-4e49-b555-3d3698408ae6","earningId":"c5430908-bd17-4cb5-820c-0c974d14c3f2","policyVersion":8,"outcome":"AVAILABLE","durationMs":28}
+{"component":"commission","event":"commission_feature_disabled","orderId":"0399e4c6-c872-4dd5-a777-1fd5f4f39531","paymentTransactionId":"698cd691-352f-4e8e-aede-388192647aaa","reason":"FEATURE_DISABLED","durationMs":17}
+PASS [INTEGRATION] FA1. Financial Acceptance Dataset (Orders A, B, C, D + excluded cases): 0 VND discrepancy, exact pending/available ledger totals, canonical commerce analytics preserved
+
+--- SECTION 28: Representative Local Recognition Overhead Measurement ---
+{"component":"commission","event":"commission_feature_disabled","orderId":"3b86e1fb-08c4-4cca-8cfe-9e35a4cc6fac","paymentTransactionId":"b2e8820f-f7f8-4650-893d-acf92d2e8833","reason":"FEATURE_DISABLED","durationMs":61}
+{"component":"commission","event":"commission_feature_disabled","orderId":"61ef1761-5cf5-4c60-a883-16682f2c8a71","paymentTransactionId":"6cd85fe0-b0da-48b8-9894-aba82650b783","reason":"FEATURE_DISABLED","durationMs":19}
+{"component":"commission","event":"commission_feature_disabled","orderId":"118cfac8-60d2-4162-b659-67122f9bf0d1","paymentTransactionId":"25fb38ca-01d9-4d7b-a17d-bf3beb160955","reason":"FEATURE_DISABLED","durationMs":18}
+{"component":"commission","event":"commission_feature_disabled","orderId":"b732ec7d-9d16-4f3d-a945-b60a27d2383e","paymentTransactionId":"b92edadb-5d3f-450e-beae-b88b65752ae4","reason":"FEATURE_DISABLED","durationMs":19}
+{"component":"commission","event":"commission_feature_disabled","orderId":"45572ac1-9f43-4a12-9ae0-2783f14cb0a8","paymentTransactionId":"94be0d65-85c7-4dcc-9efd-a6a1c9f01dba","reason":"FEATURE_DISABLED","durationMs":18}
+{"component":"commission","event":"commission_recognized","orderId":"a1f684b2-a8f9-42c9-9b2b-6681b2e1b3a1","paymentTransactionId":"195ef116-b250-4743-9fde-5d28bd6dc526","earningId":"f3ae113e-3ea6-4922-af0b-45ad33e4868c","policyVersion":8,"outcome":"AVAILABLE","durationMs":30}
+{"component":"commission","event":"commission_recognized","orderId":"cdddbd12-57b7-4f9d-af67-2599ca1b3787","paymentTransactionId":"0f61fb73-d0e8-49ef-b1e3-b90be0b95879","earningId":"31e9afe3-59cd-4428-a356-6a11a1ac7381","policyVersion":8,"outcome":"AVAILABLE","durationMs":22}
+{"component":"commission","event":"commission_recognized","orderId":"71b1df4a-a8f3-4515-85ab-c08affdf440b","paymentTransactionId":"04e102d8-2420-43b5-919c-4be1d46367e1","earningId":"1dcfb86e-b2b2-4f90-b797-ce3ad2d28c59","policyVersion":8,"outcome":"AVAILABLE","durationMs":21}
+{"component":"commission","event":"commission_recognized","orderId":"0aaebfca-0670-497f-b270-e36ae958a023","paymentTransactionId":"4b6a7a0b-5117-4bad-be9a-d232b2370603","earningId":"7406afc8-6f04-485d-8909-4f45f4a880bd","policyVersion":8,"outcome":"AVAILABLE","durationMs":21}
+{"component":"commission","event":"commission_recognized","orderId":"1c3d84ee-5a95-40dd-b447-35a16e28c14e","paymentTransactionId":"05f853a8-552e-49ac-98cb-595573236710","earningId":"2c6ee9b8-d0e8-4a2d-8bf2-7ca3876972b2","policyVersion":8,"outcome":"AVAILABLE","durationMs":21}
+[PERF] Local PostgreSQL 16.11 settlement latency (n=5 each): disabled_avg=27.08ms, enabled_recognition_avg=23.30ms
+
+====================================================================
+STEP 09.2 COMMISSION ENGINE & INTEGRATION TEST SUMMARY
+  DB invariants passed:      1
+  Integration checks passed: 10
+  Concurrency checks passed: 5
+  Recovery checks passed:    1
+  TOTAL PASSED:              17
+  TOTAL FAILED:              0
+====================================================================

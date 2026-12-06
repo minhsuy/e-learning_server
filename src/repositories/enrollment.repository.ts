@@ -3,7 +3,7 @@ import { prisma, PrismaTransactionClient } from '~/config/prisma'
 
 /**
  * TMDEMY — FUNCTIONAL REPOSITORY: ENROLLMENT
- * 
+ *
  * Provides database operations on PostgreSQL `enrollments` table via Prisma Client singleton.
  * Conforms to AGENTS.md Functional Repository standards:
  * - Pure exported async functions
@@ -95,10 +95,7 @@ export const findEnrollmentByUserAndCourse = async (
 /**
  * Find an enrollment record by its primary key UUID.
  */
-export const findEnrollmentById = async (
-  id: string,
-  tx?: PrismaTransactionClient
-): Promise<Enrollment | null> => {
+export const findEnrollmentById = async (id: string, tx?: PrismaTransactionClient): Promise<Enrollment | null> => {
   const client = tx || prisma
   return client.enrollment.findUnique({
     where: { id }
@@ -109,10 +106,7 @@ export const findEnrollmentById = async (
  * Count active/total enrollments for a specific course UUID.
  * Preserved for Phase 5 Quiz Submission compatibility.
  */
-export const countEnrollmentsByCourseId = async (
-  courseId: string,
-  tx?: PrismaTransactionClient
-): Promise<number> => {
+export const countEnrollmentsByCourseId = async (courseId: string, tx?: PrismaTransactionClient): Promise<number> => {
   const client = tx || prisma
   return client.enrollment.count({
     where: { courseId }
@@ -193,12 +187,12 @@ export const updateEnrollmentProgress = async (
   tx?: PrismaTransactionClient
 ): Promise<Enrollment> => {
   const client = tx || prisma
-  return client.enrollment.update({
+  // A late progress request must never reactivate a revoked entitlement.
+  const changed = await client.enrollment.updateMany({
     where: {
-      userId_courseId: {
-        userId,
-        courseId
-      }
+      userId,
+      courseId,
+      status: { in: ['ACTIVE', 'COMPLETED'] }
     },
     data: {
       progress,
@@ -206,7 +200,12 @@ export const updateEnrollmentProgress = async (
       ...(completedAt !== undefined && { completedAt })
     }
   })
+  if (changed.count !== 1) throw Object.assign(new Error('Enrollment is not active'), { statusCode: 403 })
+  return client.enrollment.findUniqueOrThrow({ where: { userId_courseId: { userId, courseId } } })
 }
+
+export const revokeEnrollment = async (userId: string, courseId: string, tx: PrismaTransactionClient) =>
+  tx.enrollment.updateMany({ where: { userId, courseId, status: { not: 'CANCELED' } }, data: { status: 'CANCELED' } })
 
 /**
  * Find all enrollments for a student user with course details.

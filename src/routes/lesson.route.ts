@@ -47,6 +47,7 @@ import {
 } from '~/middlewares/aiAssessment.middleware'
 
 const lessonRouter = express.Router()
+lessonRouter.use((_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next() })
 
 // CREATE LESSON : POST /api/lessons
 lessonRouter.post(
@@ -61,6 +62,7 @@ lessonRouter.post(
 // GET LESSON BY CHAPTER : GET /api/lessons/chapter/:chapterId
 lessonRouter.get(
   '/chapter/:chapterId',
+  optionalAuthMiddleware,
   chapterIdValidator,
   handleValidationErrors,
   getLessonsByChapterController

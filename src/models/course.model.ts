@@ -4,10 +4,10 @@ import { userCompactSchema } from './user.model'
 
 /**
  * TMDEMY — ZOD APPLICATION DOMAIN MODEL: COURSE
- * 
+ *
  * Single Source of Truth for Course domain validation and types at Application Layer.
  * Conforms to ADR docs/architecture/application-model-design.md
- * 
+ *
  * Physical Database constraints: prisma/schema.prisma
  * Legacy Mongoose Model: src/models/legacy/course.legacy.model.ts
  */
@@ -40,12 +40,14 @@ export const courseInfoCompatibilitySchema = z.object({
   benefits: z.array(z.string()).default([]),
   techniques: z.array(z.string()).default([]),
   documents: z.array(z.string()).default([]),
-  qa: z.array(
-    z.object({
-      question: z.string(),
-      answer: z.string()
-    })
-  ).default([])
+  qa: z
+    .array(
+      z.object({
+        question: z.string(),
+        answer: z.string()
+      })
+    )
+    .default([])
 })
 
 // ==========================================
@@ -59,8 +61,8 @@ export const courseSchema = z.object({
   image: z.string().default(''),
   introUrl: z.string().default(''),
   description: z.string().default(''),
-  price: z.number().min(0).default(0),
-  oldPrice: z.number().min(0).default(0),
+  price: z.number().int('Price must be a whole VND integer').min(0).max(9999999999).default(0),
+  oldPrice: z.number().int('Old price must be a whole VND integer').min(0).max(9999999999).default(0),
   type: z.nativeEnum(CourseType).default(CourseType.PAID),
   status: z.nativeEnum(CourseStatus).default(CourseStatus.PENDING),
   level: z.nativeEnum(CourseLevel).default(CourseLevel.BEGINNER),
@@ -119,22 +121,28 @@ export const courseCompactSchema = courseSchema.pick({
 
 export const courseDetailResponseSchema = coursePublicSchema.extend({
   author: userCompactSchema.optional(),
-  category: z.object({
-    id: z.string().uuid(),
-    name: z.string(),
-    slug: z.string()
-  }).nullable().optional(),
+  category: z
+    .object({
+      id: z.string().uuid(),
+      name: z.string(),
+      slug: z.string()
+    })
+    .nullable()
+    .optional(),
   faqs: z.array(courseFaqSchema).optional(),
   info: courseInfoCompatibilitySchema.optional()
 })
 
 export const courseCatalogItemSchema = coursePublicSchema.extend({
   author: userCompactSchema.optional(),
-  category: z.object({
-    id: z.string().uuid(),
-    name: z.string(),
-    slug: z.string()
-  }).nullable().optional(),
+  category: z
+    .object({
+      id: z.string().uuid(),
+      name: z.string(),
+      slug: z.string()
+    })
+    .nullable()
+    .optional(),
   averageRating: z.number().default(0),
   ratingCount: z.number().int().default(0),
   totalDuration: z.number().int().default(0)

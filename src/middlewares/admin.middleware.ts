@@ -145,7 +145,7 @@ export const createTeacherValidator = [
 export const getAdminFinancialStatsValidator = [
   query('timeRange')
     .optional({ checkFalsy: true })
-    .isIn(['7days', '30days', '1year', 'all'])
+    .isIn(['7days', '30days', '1year', '12months', 'custom', 'all'])
     .withMessage('Invalid timeRange value'),
   query('startDate')
     .optional({ checkFalsy: true })
@@ -154,6 +154,77 @@ export const getAdminFinancialStatsValidator = [
   query('endDate')
     .optional({ checkFalsy: true })
     .isISO8601()
-    .withMessage('Invalid endDate format (expected YYYY-MM-DD or ISO)')
+    .withMessage('Invalid endDate format (expected YYYY-MM-DD or ISO)'),
+  query('timeBasis')
+    .optional({ checkFalsy: true })
+    .isIn(['createdAt', 'paidAt', 'recognizedAt'])
+    .withMessage('Invalid timeBasis (expected createdAt, paidAt, or recognizedAt)'),
+  query('timezone')
+    .optional({ checkFalsy: true })
+    .isIn(['Asia/Ho_Chi_Minh', 'UTC'])
+    .withMessage('Invalid timezone (expected Asia/Ho_Chi_Minh or UTC)'),
+  query('paymentMethod')
+    .optional({ checkFalsy: true })
+    .isIn(['sepay_bank_transfer', 'manual_bank_transfer', 'free', 'legacy_unknown', 'all'])
+    .withMessage('Invalid paymentMethod'),
+  query('granularity')
+    .optional({ checkFalsy: true })
+    .isIn(['day', 'month'])
+    .withMessage('Invalid granularity (expected day or month)'),
+  query('teacherId')
+    .optional({ checkFalsy: true })
+    .custom((val) => isValidUUID(val))
+    .withMessage('Invalid teacherId UUID'),
+  query('courseId')
+    .optional({ checkFalsy: true })
+    .custom((val) => isValidUUID(val))
+    .withMessage('Invalid courseId UUID')
+]
+
+export const getAdminSalesBreakdownValidator = [
+  query('groupBy')
+    .optional({ checkFalsy: true })
+    .isIn(['course', 'teacher'])
+    .withMessage('groupBy must be one of: course, teacher'),
+  query('timeRange')
+    .optional({ checkFalsy: true })
+    .isIn(['7days', '30days', '1year', '12months', 'custom', 'all'])
+    .withMessage('Invalid timeRange value'),
+  query('startDate')
+    .optional({ checkFalsy: true })
+    .isISO8601()
+    .withMessage('Invalid startDate format (expected YYYY-MM-DD or ISO)'),
+  query('endDate')
+    .optional({ checkFalsy: true })
+    .isISO8601()
+    .withMessage('Invalid endDate format (expected YYYY-MM-DD or ISO)'),
+  query('timeBasis')
+    .optional({ checkFalsy: true })
+    .isIn(['createdAt', 'paidAt', 'recognizedAt'])
+    .withMessage('Invalid timeBasis (expected createdAt, paidAt, or recognizedAt)'),
+  query('timezone')
+    .optional({ checkFalsy: true })
+    .isIn(['Asia/Ho_Chi_Minh', 'UTC'])
+    .withMessage('Invalid timezone (expected Asia/Ho_Chi_Minh or UTC)'),
+  query('paymentMethod')
+    .optional({ checkFalsy: true })
+    .isIn(['sepay_bank_transfer', 'manual_bank_transfer', 'free', 'legacy_unknown', 'all'])
+    .withMessage('Invalid paymentMethod'),
+  query('page')
+    .optional({ checkFalsy: true })
+    .isInt({ min: 1, max: 1000000 })
+    .withMessage('Page must be between 1 and 1000000'),
+  query('limit')
+    .optional({ checkFalsy: true })
+    .isInt({ min: 1, max: 100 })
+    .withMessage('Limit must be between 1 and 100'),
+  query('sortBy')
+    .optional({ checkFalsy: true })
+    .isIn(['revenue', 'completedOrders', 'grossSales'])
+    .withMessage('sortBy must be one of: revenue, completedOrders, grossSales'),
+  query('order')
+    .optional({ checkFalsy: true })
+    .isIn(['asc', 'desc'])
+    .withMessage('order must be either asc or desc')
 ]
 

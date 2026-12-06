@@ -15,13 +15,14 @@ async function runRealEndToEndTest() {
 
   // 1. Health checks of real running services
   console.log('1. Checking running services...')
+  const aiServiceUrl = process.env.AI_SERVICE_URL || 'http://127.0.0.1:8001'
   const feRes = await fetch('http://localhost:3000').catch((e) => ({ ok: false, statusText: e.message }))
   const beRes = await fetch('http://localhost:3002/api/categories').catch((e) => ({ ok: false, statusText: e.message }))
-  const aiRes = await fetch('http://127.0.0.1:8000/health').catch((e) => ({ ok: false, statusText: e.message }))
+  const aiRes = await fetch(`${aiServiceUrl}/health`).catch((e) => ({ ok: false, statusText: e.message }))
 
   console.log(`- Next.js (port 3000): ${'status' in feRes ? feRes.status : 'OK'}`)
   console.log(`- Express (port 3002): ${'status' in beRes ? beRes.status : 'OK'}`)
-  console.log(`- FastAPI (port 8000): ${'status' in aiRes ? aiRes.status : 'OK'}`)
+  console.log(`- FastAPI AI Service (port 8001): ${'status' in aiRes ? aiRes.status : 'OK'}`)
 
   if (!feRes.ok || !beRes.ok || !aiRes.ok) {
     throw new Error('One or more services are not reachable on expected ports')
@@ -96,7 +97,7 @@ async function runRealEndToEndTest() {
   // Direct FastAPI call to diagnose with programming concepts
   console.log('\n--- Testing FastAPI Coding Exercise Generation with Code Transcript ---')
   const codeTranscript = 'Trong bài giảng hôm nay, chúng ta sẽ viết hàm JavaScript để xử lý mảng và lọc các số nguyên dương, tính toán tổng các phần tử chẵn trong mảng sử dụng thuật toán tối ưu và trả về kết quả qua lệnh return.'
-  const fastApiDirectRes = await fetch('http://127.0.0.1:8000/api/v1/coding-exercises/generate', {
+  const fastApiDirectRes = await fetch(`${aiServiceUrl}/api/v1/coding-exercises/generate`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

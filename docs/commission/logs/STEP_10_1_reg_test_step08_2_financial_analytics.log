@@ -1,0 +1,41 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  suppress all logs with { quiet: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  load multiple .env files with { path: ['.env.local', '.env'] }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent building .env in docker: https://dotenvx.com/prebuild
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🗂️ backup and recover secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  suppress all logs with { quiet: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  write to custom object with { processEnv: myObject }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 📡 add observability to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 📡 add observability to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🗂️ backup and recover secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 📡 add observability to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🗂️ backup and recover secrets: https://dotenvx.com/ops
+
+=============================================================
+STEP 08.2 ISOLATED FINANCIAL ANALYTICS & HTTP RBAC SUITE
+Database: /tmdemy_step082_test_dcdbc673c1b8 | Server: http://127.0.0.1:57004
+=============================================================
+
+PASS 1.1 Admin Financial Stats: Exact All-Time Totals & Zero Inflation from Duplicates/Overpay/Pending/Rejected
+PASS 1.2 Admin Financial Stats: Payment Method Filter Exact Isolation
+PASS 1.3 Admin Dashboard Summary: Split Manual vs SePay Pending, Review & Failed Webhook Counts
+PASS 1.4 Admin Coupon Stats: Verified Discount Total
+PASS 2.1 Time Basis: createdAt vs recognizedAt vs strict paidAt Reconciliation
+PASS 2.2 Timezone Midnight, Month & Year Boundaries (Asia/Ho_Chi_Minh vs UTC)
+PASS 2.3 Zero-Filled Timeline, Exact ISO End Timestamp & Date Validation (400 Errors)
+PASS 3.1 Admin Sales Breakdown: By Course (Orphan Count Exact) & By Teacher
+PASS 4.1 Teacher A Analytics: Exact Revenue (Retains Soft-Deleted & Revoked) + Method Breakdown
+PASS 4.2 Teacher B Scale (>100 Courses) & Status Filter + Teacher Empty Dataset
+PASS 5.1 HTTP Auth: Unauthenticated (401), User (403), Inactive (403), Forged JWT Role (403)
+PASS 5.2 Cross-Teacher Isolation & Order Detail Scoping (GET /api/orders/:id)
+PASS 6.1 Financial Table Snapshot: Bit-for-Bit Identical Before & After All Analytics Calls
+
+=============================================================
+STEP 08.2 RESULT: 13 passed; 0 failed
+=============================================================
+

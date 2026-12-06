@@ -12,6 +12,8 @@ import {
 } from '~/repositories/coupon.repository'
 import { findCourseById, findCoursesWithPagination } from '~/repositories/course.repository'
 import { isValidUUID, withCompatId } from '~/utils/uuid'
+import { calculateCheckoutMonetaryBreakdown, validateCouponValue } from '~/utils/checkoutMoney'
+import { CommissionValidationError } from '~/models/commission.model'
 import { ServiceResponse } from '~/types/type'
 
 /**
@@ -84,11 +86,22 @@ export const createCouponService = async ({
     return { success: false, statusCode: 400, message: 'Coupon code already exists' }
   }
 
+  const normalizedType = toPrismaCouponType(type)
+  let validatedValue
+  try {
+    validatedValue = validateCouponValue(normalizedType, value, { allowZero: false, fieldName: 'value' })
+  } catch (err: unknown) {
+    if (err instanceof CommissionValidationError) {
+      return { success: false, statusCode: 400, message: err.message }
+    }
+    throw err
+  }
+
   const coupon = await createCoupon({
     title,
     code,
-    value: Number(value),
-    type: toPrismaCouponType(type),
+    value: validatedValue.decimal,
+    type: normalizedType,
     startDate: startDate ? new Date(startDate) : null,
     endDate: endDate ? new Date(endDate) : null,
     limit: limit !== undefined ? Number(limit) : null,
@@ -152,11 +165,28 @@ export const updateCouponService = async ({
     }
   }
 
+  const effectiveType = payload.type !== undefined ? toPrismaCouponType(payload.type) : coupon.type
+  let nextValueDecimal: ReturnType<typeof validateCouponValue>['decimal'] | undefined
+  if (payload.type !== undefined || payload.value !== undefined) {
+    const effectiveRawValue = payload.value !== undefined ? payload.value : coupon.value
+    try {
+      const validated = validateCouponValue(effectiveType, effectiveRawValue, { allowZero: true, fieldName: 'value' })
+      if (payload.value !== undefined) {
+        nextValueDecimal = validated.decimal
+      }
+    } catch (err: unknown) {
+      if (err instanceof CommissionValidationError) {
+        return { success: false, statusCode: 400, message: err.message }
+      }
+      throw err
+    }
+  }
+
   const updated = await updateCoupon(id, {
     title: payload.title,
     code: payload.code,
-    value: payload.value !== undefined ? Number(payload.value) : undefined,
-    type: payload.type !== undefined ? toPrismaCouponType(payload.type) : undefined,
+    value: nextValueDecimal,
+    type: payload.type !== undefined ? effectiveType : undefined,
     limit: payload.limit !== undefined ? Number(payload.limit) : undefined,
     startDate: payload.startDate ? new Date(payload.startDate) : undefined,
     endDate: payload.endDate ? new Date(payload.endDate) : undefined,
@@ -320,18 +350,23 @@ export const checkCouponService = async ({
     return { success: false, statusCode: 404, message: 'Course not found' }
   }
 
-  const coursePrice = Number(course.price)
-  const couponValue = Number(coupon.value)
-  let discount = 0
-
-  const isPercentage = String(coupon.type).toLowerCase() === 'percentage'
-  if (isPercentage) {
-    discount = (coursePrice * couponValue) / 100
-  } else {
-    discount = couponValue
+  let breakdown
+  try {
+    breakdown = calculateCheckoutMonetaryBreakdown({
+      coursePrice: course.price,
+      coupon: { type: coupon.type, value: coupon.value }
+    })
+  } catch (err: unknown) {
+    if (err instanceof CommissionValidationError) {
+      return { success: false, statusCode: 400, message: err.message }
+    }
+    throw err
   }
 
-  const finalPrice = Math.max(coursePrice - discount, 0)
+  const coursePrice = Number(breakdown.grossAmount)
+  const discount = Number(breakdown.discountAmount)
+  const finalPrice = Number(breakdown.finalTotal)
+  const couponValue = Number(coupon.value)
 
   return {
     success: true,

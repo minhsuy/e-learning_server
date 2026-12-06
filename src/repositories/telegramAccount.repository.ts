@@ -162,10 +162,7 @@ export const createTelegramLinkToken = async (
 /**
  * Finds an unconsumed, unexpired linking token by its SHA-256 hash.
  */
-export const findActiveLinkTokenByHash = async (
-  tokenHash: string,
-  tx?: PrismaTransactionClient
-) => {
+export const findActiveLinkTokenByHash = async (tokenHash: string, tx?: PrismaTransactionClient) => {
   const client = tx ?? prisma
   return client.telegramLinkToken.findFirst({
     where: {
@@ -192,10 +189,7 @@ export const findActiveLinkTokenByHash = async (
 /**
  * Marks all active, unconsumed tokens for a specific user as consumed/invalidated.
  */
-export const invalidateActiveTokensByUserId = async (
-  userId: string,
-  tx?: PrismaTransactionClient
-): Promise<number> => {
+export const invalidateActiveTokensByUserId = async (userId: string, tx?: PrismaTransactionClient): Promise<number> => {
   const client = tx ?? prisma
   const result = await client.telegramLinkToken.updateMany({
     where: {
@@ -231,3 +225,45 @@ export const consumeLinkToken = async (
   })
 }
 
+export const ACTIVE_LINKED_ADMIN_TELEGRAM_SELECT = {
+  id: true,
+  userId: true,
+  telegramUserId: true,
+  telegramChatId: true,
+  telegramUsername: true,
+  telegramFirstName: true,
+  linkedAt: true,
+  user: {
+    select: {
+      id: true,
+      username: true,
+      email: true,
+      role: true,
+      status: true
+    }
+  }
+} as const satisfies Prisma.TelegramAccountSelect
+
+export type ActiveLinkedAdminTelegramAccount = Prisma.TelegramAccountGetPayload<{
+  select: typeof ACTIVE_LINKED_ADMIN_TELEGRAM_SELECT
+}>
+
+/**
+ * Finds all linked Telegram accounts belonging to persisted ACTIVE ADMIN users.
+ * Used for real-time operational alerts such as teacher payout withdrawal requests.
+ */
+export const findAllActiveLinkedAdminTelegramAccounts = async (
+  tx?: PrismaTransactionClient
+): Promise<ActiveLinkedAdminTelegramAccount[]> => {
+  const client = tx ?? prisma
+  return client.telegramAccount.findMany({
+    where: {
+      user: {
+        role: 'ADMIN',
+        status: 'ACTIVE'
+      }
+    },
+    select: ACTIVE_LINKED_ADMIN_TELEGRAM_SELECT,
+    orderBy: [{ linkedAt: 'asc' }, { id: 'asc' }]
+  })
+}

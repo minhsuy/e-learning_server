@@ -1,0 +1,169 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🗂️ backup and recover secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  suppress all logs with { quiet: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  suppress all logs with { quiet: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  load multiple .env files with { path: ['.env.local', '.env'] }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🗂️ backup and recover secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent building .env in docker: https://dotenvx.com/prebuild
+(node:24988) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":8}
+{"component":"commission","event":"commission_feature_disabled","orderId":"40625269-99e3-4cbe-959e-7f8d9b6de8ec","paymentTransactionId":"26d367ce-11f6-4cdb-a9dc-6f796f0edc99","reason":"FEATURE_DISABLED","durationMs":51}
+PASS 01 Full checkout/webhook/worker/enrollment/status flow
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":2}
+{"component":"commission","event":"commission_feature_disabled","orderId":"9676bdad-e64a-4693-ab17-9af097c90a8d","paymentTransactionId":"45bfe290-6a25-4abd-b601-66e4ebe2fdf7","reason":"FEATURE_DISABLED","durationMs":60}
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":2}
+PASS 02 Duplicate same transaction preserves one notification and fulfillment
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":3}
+{"component":"commission","event":"commission_feature_disabled","orderId":"d8350045-c404-409b-9d85-fc47f5709650","paymentTransactionId":"07698452-73b1-444c-9c53-bd5fd5091805","reason":"FEATURE_DISABLED","durationMs":19}
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":3}
+PASS 03 Two distinct incoming payments on one Order are flagged
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":2}
+PASS 04 Underpayment
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":4}
+PASS 05 Overpayment
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":3}
+PASS 06 Unknown code
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":3}
+PASS 07 Wrong receiving account
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":2}
+PASS 08 Outgoing transfer
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":2}
+PASS 09 Derived expiration preserves codes and supports another attempt
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":5}
+prisma:error 
+Invalid `prisma.paymentWebhookEvent.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+{"component":"commission","event":"settlement_transaction_retry","errorCode":"P2034","retryAttempt":1}
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":11}
+prisma:error 
+Invalid `prisma.conversation.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+{"component":"commission","event":"settlement_transaction_retry","errorCode":"P2034","retryAttempt":1}
+{"component":"commission","event":"commission_feature_disabled","orderId":"2439664b-0078-4aa7-b1b6-40c8cbe5c308","paymentTransactionId":"498d3048-2b66-4374-b471-64253fe85ade","reason":"FEATURE_DISABLED","durationMs":35}
+prisma:error 
+Invalid `prisma.coupon.updateMany()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+{"component":"commission","event":"settlement_transaction_retry","errorCode":"P2034","retryAttempt":2}
+PASS 10 Last coupon slot remains safe under simultaneous payments
+prisma:error transaction failed to commit
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":3}
+{"component":"commission","event":"settlement_transaction_retry","errorCode":"P2034","retryAttempt":1}
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":7}
+{"component":"commission","event":"commission_feature_disabled","orderId":"4a8487f8-9290-4969-b966-70db06d80d23","paymentTransactionId":"9a0ca9a8-9c89-4163-af91-e14ac519da5f","reason":"FEATURE_DISABLED","durationMs":22}
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+{"component":"commission","event":"settlement_transaction_retry","errorCode":"40001","retryAttempt":1}
+PASS 11 Simultaneous distinct payments activate enrollment once
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":2}
+{"component":"commission","event":"commission_feature_disabled","orderId":"3ca05dee-ae3a-41fc-96a2-38524fe969ff","paymentTransactionId":"1cab6168-1c41-4f66-b97e-77743294a8c6","reason":"FEATURE_DISABLED","durationMs":19}
+PASS 12 Fresh worker recovers durable ACK without another webhook
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `57P01`. Message: `FATAL: terminating connection due to administrator command`
+prisma:error Error in PostgreSQL connection: Error { kind: Io, cause: Some(Os { code: 10054, kind: ConnectionReset, message: "An existing connection was forcibly closed by the remote host." }) }
+prisma:error transaction failed to roll back
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":3}
+{"component":"commission","event":"commission_feature_disabled","orderId":"80afa00b-cc96-4910-8f5f-b621dee069d4","paymentTransactionId":"d75a0d4a-4609-44f2-b4aa-ed7bcac81cd1","reason":"FEATURE_DISABLED","durationMs":21}
+PASS 13 Own PostgreSQL session disconnect rolls back critical writes
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":3}
+[SePayWorker] Event processing failed; persisted claim/retry metadata retained
+{"component":"commission","event":"commission_feature_disabled","orderId":"ca62d920-8240-444e-973e-339855eca231","paymentTransactionId":"83481512-6d2f-42cf-97af-8c4d9916d6b8","reason":"FEATURE_DISABLED","durationMs":21}
+PASS 14 Retry exhaustion and reviewed admin recovery preserve atomicity
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":2}
+prisma:error 
+Invalid `prisma.paymentWebhookEvent.updateMany()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+{"component":"commission","event":"settlement_transaction_retry","errorCode":"P2034","retryAttempt":1}
+{"component":"commission","event":"commission_feature_disabled","orderId":"90c2b560-66ac-44a4-933e-fd72a9a5903d","paymentTransactionId":"170c093e-c380-4bf0-aff2-90e9686ae6b6","reason":"FEATURE_DISABLED","durationMs":59}
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":1}
+PASS 15 Two workers recover the same stale claim once
+[Notification Socket.IO Dispatch Error]: Error: Socket.IO not initialized!
+    at getIO (D:\e-learning-project\e-learning_server\src\socket\initSocket.ts:247:18)
+    at pushNotificationService (D:\e-learning-project\e-learning_server\src\services\notification.service.ts:214:16)
+    at async createOrderService (D:\e-learning-project\e-learning_server\src\services\order.service.ts:233:5)
+    at async <anonymous> (D:\e-learning-project\e-learning_server\src\controller\order.controller.ts:14:18)
+PASS 16 Historical manual HTTP flow is excluded from SePay anomalies
+PASS 17 Free checkout remains compatible and needs no payment evidence
+PASS 18 Missing/wrong webhook credentials cannot insert trusted events
+PASS 19 Cross-user status and client amount override are rejected
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":3}
+PASS 20 Expiration during lock wait cannot race into fulfillment
+PASS 21 Internal reconciliation catches completed order without evidence/enrollment
+PASS 22 Internal reconciliation catches SUCCESS/non-completed and amount discrepancy
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":3}
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":3}
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":2}
+PASS 23 Stalled, retry-exhausted and unmatched records are visible
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":2}
+PASS 24 Late bank transfers and expired unpaid attempts remain auditable
+PASS 25 Missing optional API v2 token never reuses inbound key
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":2}
+{"component":"commission","event":"commission_feature_disabled","orderId":"d3a7cf7d-ed97-4f1b-9968-efa4c4a253ef","paymentTransactionId":"210e7c01-57dc-489e-98e3-3c743f39525d","reason":"FEATURE_DISABLED","durationMs":19}
+PASS 26 Candidate correlation uses full tuple, not UUID-to-BIGINT casting
+PASS 27 Missing internal external evidence is reported without backfill
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":2}
+{"component":"commission","event":"commission_feature_disabled","orderId":"1edc7528-50fa-4693-b704-13742679ad35","paymentTransactionId":"8e70436c-dbbd-437f-bb2a-ba03e1a79a8c","reason":"FEATURE_DISABLED","durationMs":22}
+PASS 28 Code/amount alone remains ambiguous even for one internal row
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":2}
+{"component":"commission","event":"commission_feature_disabled","orderId":"c4d4257d-9b03-41b0-bc1a-7776fcbbc1a6","paymentTransactionId":"decbd887-ea73-4c19-9a84-8a405bdca032","reason":"FEATURE_DISABLED","durationMs":20}
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":2}
+PASS 29 Multiple reference candidates remain ambiguous
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":3}
+{"component":"commission","event":"commission_feature_disabled","orderId":"6260ddb0-96aa-4394-b4d1-964be073400c","paymentTransactionId":"3415e8be-8792-4dd5-881b-50b6ad3e0546","reason":"FEATURE_DISABLED","durationMs":18}
+PASS 30 Reference-matched unequal amount is a mismatch
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":3}
+{"component":"commission","event":"commission_feature_disabled","orderId":"d12b435a-71a4-4d0f-a2fe-64fd20fdfd24","paymentTransactionId":"a6dfde22-69cd-42b5-81fb-7d2663f86642","reason":"FEATURE_DISABLED","durationMs":19}
+PASS 31 Distinct external UUIDs sharing a candidate flag duplicate payment
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":3}
+{"component":"commission","event":"commission_feature_disabled","orderId":"31d3552f-6c76-4a26-9441-2feec9dda656","paymentTransactionId":"22e3529e-eb1e-4694-afb4-1c9dc1d6e9de","reason":"FEATURE_DISABLED","durationMs":18}
+PASS 32 Missing provider confirmation requires a complete scan
+PASS 33 Pagination reads every ascending page with one separate UUID cursor
+PASS 34 Provider 429 honors Retry-After before bounded retry
+PASS 35 Excessive Retry-After fails without early retry
+PASS 36 Provider failures and timeouts have bounded attempts
+PASS 37 Malformed provider UUID/date/direction is rejected safely
+PASS 38 Incomplete or duplicate pages never advance a cursor
+PASS 39 Provider failure produces UNAVAILABLE with no missing-confirmation claims
+PASS 40 Administrative endpoints require persisted ADMIN, not JWT claims
+PASS 41 Admin GET reconciliation and diagnostics do not modify financial state
+PASS 42 Diagnostics report actual counts and explicit process-local latency scope
+PASS 43 Ingestion diagnostics are structured and redact credentials/accounts
+PASS 44 Query windows and row budgets are bounded and truncation explicit
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":3}
+{"component":"commission","event":"commission_feature_disabled","orderId":"5ef9cb31-34fe-498d-9bea-099ed0fd3805","paymentTransactionId":"bc026f7a-a994-4933-8982-b8407e0a4430","reason":"FEATURE_DISABLED","durationMs":38}
+PASS 45 Bank/account/reference conflicts never become exact identity
+{"component":"sepay","event":"webhook_ingestion","outcome":"failed","durationMs":0}
+{"component":"sepay","event":"webhook_ingestion","outcome":"failed","durationMs":0}
+PASS 46 Malformed webhook cannot supply a trusted numeric identity
+PASS 47 Legacy manual pending orders never derive a SePay expiry
+PASS 49 Coupon capacity inconsistencies are detected without repair
+PASS 50 Inconsistent pagination metadata fails closed
+PASS 51 Oversized or stalled response bodies cannot bypass provider timeouts
+PASS 52 Mock production transport uses fixed HTTPS origin and refuses redirects
+BASELINE_RECONCILIATION {"findings":0,"complete":true,"scanned":{"orders":0,"transactions":0,"unresolvedEvents":0},"excluded":{"legacyPaid":3,"free":0},"externalStatus":"NOT_CONFIGURED"}
+PASS 48 Fixture cleanup restores business and financial snapshots exactly
+RESULT 52 passed; 0 failed; 52 total

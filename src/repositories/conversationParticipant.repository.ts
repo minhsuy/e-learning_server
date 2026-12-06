@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client'
 
 /**
  * TMDEMY — FUNCTIONAL REPOSITORY: CONVERSATION PARTICIPANT
- * 
+ *
  * Strict functional architecture for conversation_participants PostgreSQL table.
  * Conforms to AGENTS.md, rules, and Prisma ORM 6.4.1.
  */
@@ -48,6 +48,15 @@ export const isUserInConversation = async (
     }
   })
   return participant !== null
+}
+
+export const removeCourseParticipants = async (userId: string, courseId: string, tx: PrismaTransactionClient) => {
+  const memberships = await tx.conversationParticipant.findMany({
+    where: { userId, conversation: { courseId, isGroup: true } },
+    select: { conversationId: true }
+  })
+  await tx.conversationParticipant.deleteMany({ where: { userId, conversation: { courseId, isGroup: true } } })
+  return memberships.map((row) => row.conversationId)
 }
 
 /**
@@ -113,10 +122,7 @@ export const getConversationParticipants = async (
 /**
  * Find all conversation IDs where a user is a participant
  */
-export const findConversationIdsByUserId = async (
-  userId: string,
-  tx?: PrismaTransactionClient
-): Promise<string[]> => {
+export const findConversationIdsByUserId = async (userId: string, tx?: PrismaTransactionClient): Promise<string[]> => {
   const client = tx ?? prisma
   const rows = await client.conversationParticipant.findMany({
     where: { userId },

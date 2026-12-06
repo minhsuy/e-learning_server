@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "noEmit": true },
+  "include": [
+    "../src/**/*",
+    "test_step08_1_commerce.ts",
+    "test_step08_1_admin_http.ts",
+    "run_step07_2_isolated_regressions.ts"
+  ]
+}

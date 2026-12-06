@@ -3,17 +3,23 @@ import { ExecutionContract } from '~/models/codingExercise.model'
 import { EXECUTION_LIMITS } from '~/models/codeExecution.model'
 
 /**
- * TMDEMY — JAVASCRIPT EXECUTION HARNESS BUILDER (E2B EDITION)
- * 
+ * TMDEMY — JAVASCRIPT EXECUTION HARNESS BUILDER (E2B EDITION — MNT-02 HARDENED)
+ *
  * Constructs an isolated, tamper-proof JavaScript runner wrapper for E2B Sandbox execution.
- * 
+ *
  * Security & Anti-Impersonation Protections:
- * 1. Cryptographic Delimiters: Start and End markers contain a unique per-execution UUID nonce.
- * 2. Stdout/Console Interception: `console.log`, `info`, `warn`, `error` and `process.stdout.write`
- *    are redirected to an in-memory buffer (capped at 16KB) so student logs cannot fake grading markers.
- * 3. Premature Exit Guard: Overrides `process.exit()` to prevent unauthorized aborts.
- * 4. Zero Secrets in Sandbox: Hidden `expectedOutput` and reference solutions are NEVER embedded here.
- * 5. Safe Input Injection: Test inputs are serialized through double-JSON encoding to prevent script injection.
+ * 1. Lexical & VM Context Isolation (`node:vm`): Untrusted student `sourceCode` runs inside
+ *    an isolated `vm.createContext` realm with `codeGeneration: { strings: false, wasm: false }`
+ *    and ZERO access to `process`, `require`, `global`, `__TM_NONCE`, `__TM_START_MARKER`,
+ *    `__TM_END_MARKER`, `__origStdoutWrite`, or `__testInputs`.
+ * 2. Parse-Time vs. Runtime Separation (`isCompilePhase`): Student source is compiled via
+ *    `new vm.Script(...)` BEFORE test inputs are parsed or invoked, so runtime `new SyntaxError(...)`
+ *    cannot spoof `COMPILATION_ERROR` or exfiltrate hidden test inputs (MNT-01).
+ * 3. Cryptographic Delimiters: Start and End markers contain a unique per-execution UUID nonce.
+ * 4. Stdout/Console Interception: Sandboxed `console.*` writes to a bounded 16KB buffer.
+ * 5. Zero Secrets in Sandbox: Hidden `expectedOutput` and reference solutions are NEVER embedded here.
+ * 6. Cross-Realm Safe Input Injection: Inputs are parsed inside the student VM realm so
+ *    `Array.isArray` and `instanceof Array` behave natively.
  */
 
 export interface HarnessBuildResult {
@@ -32,6 +38,7 @@ export interface HarnessOutputPayload {
     name: string
     message: string
     stack?: string
+    isCompilePhase?: boolean
   } | null
   userStdout: string
 }
@@ -50,91 +57,131 @@ export function buildJavaScriptHarness(
 
   // Double stringify ensures testInputs array is safely quoted as a JS string literal
   const safeSerializedInputs = JSON.stringify(JSON.stringify(testInputs))
+  // Safely encode untrusted student source as a JS string literal (never raw-interpolated into host scope)
+  const safeSerializedSourceCode = JSON.stringify(sourceCode)
+  const safeFunctionNameLiteral = JSON.stringify(functionName)
 
   const harnessSource = `// ============================================================================
-// TMDEMY ISOLATION SETUP (TAMPER-PROOF HARNESS)
+// TMDEMY ISOLATION SETUP (VM-ISOLATED TAMPER-PROOF HARNESS — MNT-02)
 // ============================================================================
-const __TM_NONCE = ${JSON.stringify(nonce)};
-const __TM_START_MARKER = ${JSON.stringify(startMarker)};
-const __TM_END_MARKER = ${JSON.stringify(endMarker)};
+(function () {
+  const __vm = require('node:vm');
+  const __TM_START_MARKER = ${JSON.stringify(startMarker)};
+  const __TM_END_MARKER = ${JSON.stringify(endMarker)};
 
-// Preserve genuine stdout and stderr write functions
-const __origStdoutWrite = process.stdout.write.bind(process.stdout);
-const __origStderrWrite = process.stderr.write.bind(process.stderr);
+  // Preserve genuine stdout write function inside private closure
+  const __origStdoutWrite = process.stdout.write.bind(process.stdout);
 
-// Student logs buffer (bounded to prevent memory overflow)
-let __userStdout = "";
-const __MAX_LOG_SIZE = ${EXECUTION_LIMITS.MAX_STDOUT_CAPTURE_BYTES};
+  // Student logs buffer (bounded to prevent memory overflow)
+  let __userStdout = "";
+  const __MAX_LOG_SIZE = ${EXECUTION_LIMITS.MAX_STDOUT_CAPTURE_BYTES};
 
-function __appendUserLog(str) {
-  if (__userStdout.length < __MAX_LOG_SIZE) {
-    const remaining = __MAX_LOG_SIZE - __userStdout.length;
-    __userStdout += String(str).slice(0, remaining);
-    if (__userStdout.length >= __MAX_LOG_SIZE) {
-      __userStdout += "\\n[...stdout truncated: 16KB limit reached...]";
+  function __appendUserLog(str) {
+    if (__userStdout.length < __MAX_LOG_SIZE) {
+      const remaining = __MAX_LOG_SIZE - __userStdout.length;
+      __userStdout += String(str).slice(0, remaining);
+      if (__userStdout.length >= __MAX_LOG_SIZE) {
+        __userStdout += "\\n[...stdout truncated: 16KB limit reached...]";
+      }
     }
   }
-}
 
-// Intercept low-level stdout writing
-process.stdout.write = function(chunk) {
-  __appendUserLog(chunk);
-  return true;
-};
-
-// Intercept console printing
-console.log = function(...args) {
-  __appendUserLog(args.map(a => (typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a))).join(' ') + '\\n');
-};
-console.info = console.log;
-console.warn = console.log;
-console.error = function(...args) {
-  __appendUserLog(args.map(a => (typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a))).join(' ') + '\\n');
-};
-
-// Prevent process.exit() from evading result reporting
-process.exit = function(code) {
-  throw new Error('Call to process.exit(' + code + ') is prohibited in coding exercises.');
-};
-
-// Safely parse input arguments
-const __testInputs = JSON.parse(${safeSerializedInputs});
-
-// ============================================================================
-// STUDENT SOURCE CODE (UNTRUSTED)
-// ============================================================================
-${sourceCode}
-
-// ============================================================================
-// TMDEMY RUNNER & RESULT ENCODING
-// ============================================================================
-(function() {
-  let __targetFn;
-  try {
-    __targetFn = ${functionName};
-  } catch (__e) {
-    __targetFn = undefined;
+  function __formatConsoleArg(a) {
+    if (typeof a === 'object' && a !== null) {
+      try {
+        return JSON.stringify(a);
+      } catch {
+        return String(a);
+      }
+    }
+    return String(a);
   }
+
+  const __sandboxConsole = Object.freeze({
+    log: function (...args) {
+      __appendUserLog(args.map(__formatConsoleArg).join(' ') + '\\n');
+    },
+    info: function (...args) {
+      __appendUserLog(args.map(__formatConsoleArg).join(' ') + '\\n');
+    },
+    warn: function (...args) {
+      __appendUserLog(args.map(__formatConsoleArg).join(' ') + '\\n');
+    },
+    error: function (...args) {
+      __appendUserLog(args.map(__formatConsoleArg).join(' ') + '\\n');
+    }
+  });
+
+  // Create strictly isolated VM context (no process, require, global, or __TM_* variables)
+  const __sandbox = Object.create(null);
+  __sandbox.console = __sandboxConsole;
+  const __context = __vm.createContext(__sandbox, {
+    codeGeneration: {
+      strings: false,
+      wasm: false
+    }
+  });
 
   let __hasReturned = false;
   let __rawReturnValue;
   let __executionError = null;
+  let __targetFn;
 
-  if (typeof __targetFn !== 'function') {
+  // Phase 1: Parse & compile student source BEFORE touching any test inputs
+  const __studentSource = ${safeSerializedSourceCode};
+  const __fnName = ${safeFunctionNameLiteral};
+  const __wrappedStudentScript =
+    __studentSource +
+    '\\n;(typeof ' + __fnName + ' === "function" ? ' + __fnName + ' : undefined);';
+
+  let __compiledScript = null;
+  try {
+    __compiledScript = new __vm.Script(__wrappedStudentScript, {
+      filename: 'student_solution.js'
+    });
+  } catch (__syntaxErr) {
     __executionError = {
-      name: 'ReferenceError',
-      message: 'Target function "${functionName}" is not defined or is not a function.'
+      name: (__syntaxErr && __syntaxErr.name) ? String(__syntaxErr.name) : 'SyntaxError',
+      message: (__syntaxErr && __syntaxErr.message) ? String(__syntaxErr.message) : String(__syntaxErr),
+      isCompilePhase: true
     };
-  } else {
+  }
+
+  // Phase 2: Evaluate top-level definitions inside isolated VM context
+  if (!__executionError && __compiledScript) {
     try {
-      __rawReturnValue = __targetFn(...__testInputs);
-      __hasReturned = true;
-    } catch (__err) {
+      __targetFn = __compiledScript.runInContext(__context);
+    } catch (__initErr) {
       __executionError = {
-        name: (__err && __err.name) ? String(__err.name) : 'RuntimeError',
-        message: (__err && __err.message) ? String(__err.message) : String(__err),
-        stack: (__err && __err.stack) ? String(__err.stack) : undefined
+        name: (__initErr && __initErr.name) ? String(__initErr.name) : 'RuntimeError',
+        message: (__initErr && __initErr.message) ? String(__initErr.message) : String(__initErr),
+        stack: (__initErr && __initErr.stack) ? String(__initErr.stack) : undefined,
+        isCompilePhase: false
       };
+    }
+  }
+
+  // Phase 3: Invoke target function with test inputs parsed inside the VM realm
+  if (!__executionError) {
+    if (typeof __targetFn !== 'function') {
+      __executionError = {
+        name: 'ReferenceError',
+        message: 'Target function "' + __fnName + '" is not defined or is not a function.',
+        isCompilePhase: false
+      };
+    } else {
+      try {
+        const __realmInputs = __vm.runInContext('JSON.parse(' + JSON.stringify(${safeSerializedInputs}) + ')', __context);
+        __rawReturnValue = __targetFn.apply(undefined, __realmInputs);
+        __hasReturned = true;
+      } catch (__err) {
+        __executionError = {
+          name: (__err && __err.name) ? String(__err.name) : 'RuntimeError',
+          message: (__err && __err.message) ? String(__err.message) : String(__err),
+          stack: (__err && __err.stack) ? String(__err.stack) : undefined,
+          isCompilePhase: false
+        };
+      }
     }
   }
 
@@ -169,7 +216,8 @@ ${sourceCode}
       } catch (__circErr) {
         __executionError = {
           name: 'TypeError',
-          message: 'Return value cannot be serialized to JSON (possible circular structure): ' + __circErr.message
+          message: 'Return value cannot be serialized to JSON (possible circular structure): ' + __circErr.message,
+          isCompilePhase: false
         };
         __hasReturned = false;
       }
@@ -202,10 +250,7 @@ ${sourceCode}
  * Extracts and parses the structured grading result payload from stdout.
  * Strictly verifies the exact start and end markers matching the execution nonce.
  */
-export function parseHarnessOutput(
-  stdout: string | null | undefined,
-  nonce: string
-): HarnessOutputPayload | null {
+export function parseHarnessOutput(stdout: string | null | undefined, nonce: string): HarnessOutputPayload | null {
   if (!stdout) return null
 
   const startMarker = `__TM_GRADING_RESULT_START__${nonce}__`

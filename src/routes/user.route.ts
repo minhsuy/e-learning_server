@@ -6,7 +6,7 @@ import {
   getAccessTokenController,
   getListTeachersController,
   getMeController,
-  getUserDetailController,
+  getPublicUserProfileController,
   loginController,
   googleLoginController,
   logoutController,
@@ -34,10 +34,11 @@ import { updateUserByAdminController } from '~/controller/admin.controller'
 import {
   getUserXpSummaryController,
   getUserStreakController,
+  getUserStreakCalendarController,
   getUserXpHistoryController
 } from '~/controller/gamification.controller'
 import { getUserLeaderboardPositionController } from '~/controller/leaderboard.controller'
-import { xpHistoryQueryValidator } from '~/middlewares/gamification.middleware'
+import { streakCalendarQueryValidator, xpHistoryQueryValidator } from '~/middlewares/gamification.middleware'
 
 const usersRouter = express.Router()
 
@@ -65,6 +66,15 @@ usersRouter.get('/me/xp-summary', verifyAccessToken, getUserXpSummaryController)
 
 // Gamification: Streak GET /api/users/me/streak
 usersRouter.get('/me/streak', verifyAccessToken, getUserStreakController)
+
+// Gamification: Streak Calendar GET /api/users/me/streak/calendar
+usersRouter.get(
+  '/me/streak/calendar',
+  verifyAccessToken,
+  streakCalendarQueryValidator,
+  handleValidationErrors,
+  getUserStreakCalendarController
+)
 
 // Gamification: XP History GET /api/users/me/xp-history
 usersRouter.get(
@@ -103,8 +113,8 @@ usersRouter.put(
   changePasswordController
 )
 
-// Profile GET /api/users/profile/:id
-usersRouter.get('/profile/:id', getUserDetailValidator, handleValidationErrors, getUserDetailController)
+// Profile GET /api/users/profile/:id (PII-free public profile)
+usersRouter.get('/profile/:id', getUserDetailValidator, handleValidationErrors, getPublicUserProfileController)
 
 // Get list teacher GET /api/users/teachers
 

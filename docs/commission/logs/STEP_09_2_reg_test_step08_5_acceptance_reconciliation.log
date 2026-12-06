@@ -1,0 +1,57 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  load multiple .env files with { path: ['.env.local', '.env'] }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent building .env in docker: https://dotenvx.com/prebuild
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 📡 add observability to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  load multiple .env files with { path: ['.env.local', '.env'] }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔄 add secrets lifecycle management: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent building .env in docker: https://dotenvx.com/prebuild
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  write to custom object with { processEnv: myObject }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent building .env in docker: https://dotenvx.com/prebuild
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+(node:23764) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":15}
+{"component":"commission","event":"commission_feature_disabled","orderId":"5222a274-e490-428f-b414-592f56a9c7a6","paymentTransactionId":"1f8456cd-1650-403f-9f58-fb43bb3afe28","reason":"FEATURE_DISABLED","durationMs":64}
+PASS 01 [Area A+B] Normal SePay checkout -> VietQR instructions -> simulated webhook -> COMPLETED + Enrollment
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":6}
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":38}
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":42}
+PASS 02 [Area B] Concurrent & repeated duplicate webhook delivery produces ZERO duplicate revenue/enrollments
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":3}
+{"component":"commission","event":"commission_feature_disabled","orderId":"074c6016-00cf-48fc-81f5-58bc674ae0e5","paymentTransactionId":"a36311c8-2f2b-4584-9d23-a20fc9ac580a","reason":"FEATURE_DISABLED","durationMs":45}
+PASS 03 [Area A+B+C] Discounted SePay purchase (300k - 50k coupon = 250k) updates coupon.used and revenue accurately
+[Notification Socket.IO Dispatch Error]: Error: Socket.IO not initialized!
+    at getIO (D:\e-learning-project\e-learning_server\src\socket\initSocket.ts:247:18)
+    at pushNotificationService (D:\e-learning-project\e-learning_server\src\services\notification.service.ts:214:16)
+    at async createOrderService (D:\e-learning-project\e-learning_server\src\services\order.service.ts:233:5)
+    at async <anonymous> (D:\e-learning-project\e-learning_server\src\controller\order.controller.ts:14:18)
+PASS 04 [Area C] Manual Order lifecycle (PENDING -> COMPLETED), SePay manual-approval block (400), no reopen (409)
+PASS 05 [Area A+C] Free Order (0 VND) completes immediately with FREE paymentMethod & 0 monetary revenue
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":2}
+PASS 06 [Area B+C] Overpayment (160k for 150k order) -> PENDING_MANUAL_REVIEW, order stays PENDING, SePay manual approval rejected (400)
+[Notification Socket.IO Dispatch Error]: Error: Socket.IO not initialized!
+    at getIO (D:\e-learning-project\e-learning_server\src\socket\initSocket.ts:247:18)
+    at pushNotificationService (D:\e-learning-project\e-learning_server\src\services\notification.service.ts:214:16)
+    at async createOrderService (D:\e-learning-project\e-learning_server\src\services\order.service.ts:233:5)
+    at async <anonymous> (D:\e-learning-project\e-learning_server\src\controller\order.controller.ts:14:18)
+PASS 07 [Area C] Completed manual order + Enrollment revocation preserves CANCELED enrollment & retains 400k revenue
+{"component":"sepay","event":"webhook_ingestion","outcome":"accepted","durationMs":4}
+{"component":"commission","event":"commission_feature_disabled","orderId":"66ef699f-8487-4e86-88b2-19c8472fd42b","paymentTransactionId":"ea39077c-1913-408f-a31c-a5d4538d0bdd","reason":"FEATURE_DISABLED","durationMs":35}
+PASS 08 [Area C+G] Soft-deleted course (A2, 200k), legacy undated order (A1, 100k), and orphan order (75k) seeded cleanly
+PASS 09 [Area E+G] Admin Financial Analytics (recognizedAt) matches exact independent totals (1,725,000 VND)
+PASS 10 [Area E+G] Admin Financial Analytics (paidAt strict) excludes undated legacy order (1,625,000 VND, undated=1)
+PASS 11 [Area E+F+G] Cross-Report Reconciliation: Teacher A (850k) + Teacher B (800k) + Teacher C (0) + Orphan (75k) === Admin (1,725,000 VND)
+PASS 12 [Area D] Admin Dashboard Summary, Reconciliation (external=false), Diagnostics & Order Detail sanitization
+PASS 13 [Area H] Security Matrix: Anonymous, Expired JWT, Forged JWT claims, Inactive accounts, Cross-Teacher & Cross-Student isolation
+PASS 14 [Area G] Financial Read-Only Immutability: SHA-256 DB snapshot unchanged across all analytics, diagnostics, reconciliation & security probes
+
+=============================================================
+STEP 08.5 ACCEPTANCE RESULT: 14 passed; 0 failed
+=============================================================

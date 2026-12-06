@@ -47,7 +47,7 @@ async function runTestSuite() {
     // 1. Fixture Discovery
     console.log('--- Step 1: Discover Test Fixtures ---')
     const teachers = await prisma.user.findMany({
-      where: { role: 'TEACHER', status: 'ACTIVE' },
+      where: { role: 'TEACHER', status: 'ACTIVE', id: { not: '00000000-0000-4000-8000-000000000001' } },
       take: 3
     })
 

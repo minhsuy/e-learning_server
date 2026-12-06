@@ -14,7 +14,7 @@ import { UserRole } from '@prisma/client'
  */
 
 const BACKEND_URL = process.env.API_BASE_URL || 'http://localhost:3002'
-const FASTAPI_URL = process.env.AI_SERVICE_URL || 'http://127.0.0.1:8000'
+const FASTAPI_URL = process.env.AI_SERVICE_URL || 'http://127.0.0.1:8001'
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000'
 
 interface TestContext {

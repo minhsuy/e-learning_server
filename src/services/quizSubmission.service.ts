@@ -13,7 +13,7 @@ import { findQuestionsByQuizIdStudy } from '~/repositories/question.repository'
 import { findUserById } from '~/repositories/user.repository'
 import { findCourseById } from '~/repositories/course.repository'
 import { awardQuizCompletionXP } from './xp.service'
-import { recordLearningActivityStreak } from './streak.service'
+import { recordMeaningfulLearningActivity } from './streak.service'
 import { pushNotificationService } from './notification.service'
 import { ENotificationType } from '~/types/enum'
 import { ServiceResponse } from '~/types/type'
@@ -79,7 +79,7 @@ export const submitQuizService = async (
   // 3. Verify Course enrollment
   const targetCourseId = quiz.courseId
   const enrollment = await findEnrollmentByUserAndCourse(userId, targetCourseId, tx)
-  if (!enrollment) {
+  if (!enrollment || !['ACTIVE', 'COMPLETED'].includes(enrollment.status)) {
     return { success: false, statusCode: 403, message: 'You are not enrolled in this course' }
   }
 
@@ -136,8 +136,15 @@ export const submitQuizService = async (
 
   const percentage = totalPoints > 0 ? Math.round((score / totalPoints) * 100) : 0
 
-  // 8. Atomically persist submission, answers, Quiz XP, and Streak in PostgreSQL
+  // 8. Atomically persist submission, answers, Quiz XP, Course Activity, and Streak in PostgreSQL
   let submission: SubmissionDetailPayload
+  let streakInfo: {
+    currentStreak: number
+    longestStreak: number
+    dailyXpAwarded: number
+    isFirstActivityToday: boolean
+  } | null = null
+
   try {
     const executeSubmissionWithGamification = async (clientTx: PrismaTransactionClient) => {
       const created = await createSubmissionWithAnswers(
@@ -153,9 +160,24 @@ export const submitQuizService = async (
         clientTx
       )
 
-      // Award Quiz XP (+100 XP) and update Streak (+20 XP if first activity today) within the same atomic transaction
+      // Award Quiz XP (+100 XP), update Streak (+20 XP if first activity today), and track course-specific activity
       await awardQuizCompletionXP({ userId, quizId }, clientTx)
-      await recordLearningActivityStreak({ userId }, clientTx)
+      const activityRes = await recordMeaningfulLearningActivity(
+        {
+          userId,
+          courseId: targetCourseId,
+          activityType: 'QUIZ_COMPLETED'
+        },
+        clientTx
+      )
+      if (activityRes.streak.success) {
+        streakInfo = {
+          currentStreak: activityRes.streak.currentStreak,
+          longestStreak: activityRes.streak.longestStreak,
+          dailyXpAwarded: activityRes.streak.dailyXpAwarded,
+          isFirstActivityToday: activityRes.streak.isFirstActivityToday
+        }
+      }
 
       return created
     }
@@ -200,7 +222,8 @@ export const submitQuizService = async (
     data: {
       submission: formatSafeSubmission(submission),
       scoreDisplay: `${score}/${totalPoints}`,
-      percentage
+      percentage,
+      ...(streakInfo ? { streak: streakInfo } : {})
     }
   }
 }

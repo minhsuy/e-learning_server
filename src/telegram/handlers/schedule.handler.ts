@@ -1,17 +1,12 @@
-import {
-  ConfigureDailyScheduleSchema,
-  ConfigureWeeklyScheduleSchema,
-  formatDayOfWeek,
-  parseDayOfWeek
-} from '~/models/telegramSchedule.model'
+import { parseDayOfWeek } from '~/models/telegramSchedule.model'
 import {
   configureDailyScheduleService,
   configureWeeklyScheduleService,
   getTeacherSchedulesService,
   pauseAllTeacherSchedulesService
 } from '~/services/telegramReportSchedule.service'
-import { escapeMarkdown } from '~/telegram/utils/analyticsFormatter'
 import { TeacherBotContext } from '~/telegram/types'
+import { escapeTelegramHtml, safeReplyHtml } from '~/telegram/utils/telegramFormatting'
 import { getVietnamCalendarDate } from '~/utils/analyticsDateRange'
 
 /**
@@ -26,7 +21,7 @@ import { getVietnamCalendarDate } from '~/utils/analyticsDateRange'
  * INVARIANTS:
  * 1. Zero Timezone Footers in all messages.
  * 2. Protected by requireTeacherAuth upstream.
- * 3. Safe Markdown escaping.
+ * 3. Safe HTML escaping + automatic plain-text fallback via `safeReplyHtml`.
  */
 
 function formatDateTimeVN(date: Date | null | undefined): string {
@@ -37,7 +32,7 @@ function formatDateTimeVN(date: Date | null | undefined): string {
 }
 
 /**
- * Formats schedules summary into a friendly Telegram message.
+ * Formats schedules summary into a friendly Telegram HTML message.
  */
 function formatSchedulesStatusMessage(
   teacherName: string,
@@ -45,36 +40,42 @@ function formatSchedulesStatusMessage(
 ): string {
   const { daily, weekly, isTelegramLinked, telegramUsername } = summary
 
-  const dailyStatus = daily.isEnabled ? '🟢 *Đang BẬT*' : '⚪ *Đang TẮT*'
-  const weeklyStatus = weekly.isEnabled ? '🟢 *Đang BẬT*' : '⚪ *Đang TẮT*'
+  const dailyStatus = daily.isEnabled ? '🟢 <b>Đang BẬT</b>' : '⚪ <b>Đang TẮT</b>'
+  const weeklyStatus = weekly.isEnabled ? '🟢 <b>Đang BẬT</b>' : '⚪ <b>Đang TẮT</b>'
 
-  const dailyNext = daily.isEnabled && daily.nextRunAt ? `\n  └ Lần gửi tới: *${formatDateTimeVN(daily.nextRunAt)}*` : ''
-  const weeklyNext = weekly.isEnabled && weekly.nextRunAt ? `\n  └ Lần gửi tới: *${formatDateTimeVN(weekly.nextRunAt)}*` : ''
+  const dailyNext =
+    daily.isEnabled && daily.nextRunAt
+      ? `\n  └ Lần gửi tới: <b>${escapeTelegramHtml(formatDateTimeVN(daily.nextRunAt))}</b>`
+      : ''
+  const weeklyNext =
+    weekly.isEnabled && weekly.nextRunAt
+      ? `\n  └ Lần gửi tới: <b>${escapeTelegramHtml(formatDateTimeVN(weekly.nextRunAt))}</b>`
+      : ''
 
   const linkStatusLine = isTelegramLinked
-    ? `🔗 Tài khoản: *${escapeMarkdown(teacherName)}* (@${escapeMarkdown(telegramUsername || 'linked')})`
-    : `⚠️ *Chưa liên kết Telegram*`
+    ? `🔗 Tài khoản: <b>${escapeTelegramHtml(teacherName)}</b> (@${escapeTelegramHtml(telegramUsername || 'linked')})`
+    : `⚠️ <b>Chưa liên kết Telegram</b>`
 
   const lines = [
-    '⚙️ *CẤU HÌNH LỊCH BÁO CÁO TỰ ĐỘNG*',
+    '⚙️ <b>CẤU HÌNH LỊCH BÁO CÁO TỰ ĐỘNG</b>',
     linkStatusLine,
     '',
-    '📅 *1. Báo cáo hàng ngày (Daily Report):*',
+    '📅 <b>1. Báo cáo hàng ngày (Daily Report):</b>',
     `• Trạng thái: ${dailyStatus}`,
-    `• Giờ gửi: *${daily.deliveryTime}*`,
+    `• Giờ gửi: <b>${escapeTelegramHtml(daily.deliveryTime)}</b>`,
     `• Nội dung: Doanh thu, đơn hàng, học viên mới và tiến độ trong ngày${dailyNext}`,
     '',
-    '📆 *2. Báo cáo hàng tuần (Weekly Report):*',
+    '📆 <b>2. Báo cáo hàng tuần (Weekly Report):</b>',
     `• Trạng thái: ${weeklyStatus}`,
-    `• Lịch gửi: *${weekly.dayOfWeekLabel || 'Thứ Hai'}* lúc *${weekly.deliveryTime}*`,
+    `• Lịch gửi: <b>${escapeTelegramHtml(weekly.dayOfWeekLabel || 'Thứ Hai')}</b> lúc <b>${escapeTelegramHtml(weekly.deliveryTime)}</b>`,
     `• Nội dung: Tổng kết tuần qua so với tuần trước đó, xếp hạng khóa học${weeklyNext}`,
     '',
-    '💡 *Lệnh điều khiển nhanh:*',
-    '• `/schedule daily on` / `/schedule daily off`',
-    '• `/schedule daily 20:30` _(đặt giờ gửi hàng ngày)_',
-    '• `/schedule weekly on` / `/schedule weekly off`',
-    '• `/schedule weekly t2 08:00` _(gửi Thứ 2 lúc 08:00)_',
-    '• `/schedule pause` _(tạm dừng toàn bộ)_'
+    '💡 <b>Lệnh điều khiển nhanh:</b>',
+    '• <code>/schedule daily on</code> / <code>/schedule daily off</code>',
+    '• <code>/schedule daily 20:30</code> <i>(đặt giờ gửi hàng ngày)</i>',
+    '• <code>/schedule weekly on</code> / <code>/schedule weekly off</code>',
+    '• <code>/schedule weekly t2 08:00</code> <i>(gửi Thứ 2 lúc 08:00)</i>',
+    '• <code>/schedule pause</code> <i>(tạm dừng toàn bộ)</i>'
   ]
 
   return lines.join('\n')
@@ -85,7 +86,7 @@ export async function handleScheduleCommand(ctx: TeacherBotContext): Promise<voi
   const teacherName = ctx.teacherProfile?.username || 'Giảng viên'
 
   if (!teacherId) {
-    await ctx.reply('⚠️ Không tìm thấy thông tin Giảng viên được liên kết.', { parse_mode: 'Markdown' })
+    await safeReplyHtml(ctx, '⚠️ Không tìm thấy thông tin Giảng viên được liên kết.')
     return
   }
 
@@ -97,9 +98,9 @@ export async function handleScheduleCommand(ctx: TeacherBotContext): Promise<voi
     // 1. /schedule pause
     if (subcommand === 'pause') {
       await pauseAllTeacherSchedulesService(teacherId)
-      await ctx.reply(
-        '⏸️ *Đã tạm dừng toàn bộ lịch báo cáo tự động.*\n\nBạn có thể bật lại bất kỳ lúc nào bằng lệnh `/schedule daily on` hoặc `/schedule weekly on`.',
-        { parse_mode: 'Markdown' }
+      await safeReplyHtml(
+        ctx,
+        '⏸️ <b>Đã tạm dừng toàn bộ lịch báo cáo tự động.</b>\n\nBạn có thể bật lại bất kỳ lúc nào bằng lệnh <code>/schedule daily on</code> hoặc <code>/schedule weekly on</code>.'
       )
       return
     }
@@ -123,12 +124,11 @@ export async function handleScheduleCommand(ctx: TeacherBotContext): Promise<voi
         deliveryTime = arg1
         isEnabled = true
       } else if (!arg1) {
-        // Toggle on if no args
         isEnabled = true
       } else {
-        await ctx.reply(
-          '⚠️ *Cú pháp không hợp lệ.*\nVí dụ:\n• `/schedule daily on`\n• `/schedule daily off`\n• `/schedule daily 20:30`',
-          { parse_mode: 'Markdown' }
+        await safeReplyHtml(
+          ctx,
+          '⚠️ <b>Cú pháp không hợp lệ.</b>\nVí dụ:\n• <code>/schedule daily on</code>\n• <code>/schedule daily off</code>\n• <code>/schedule daily 20:30</code>'
         )
         return
       }
@@ -139,13 +139,14 @@ export async function handleScheduleCommand(ctx: TeacherBotContext): Promise<voi
       })
 
       const statusText = updated.isEnabled ? '🟢 ĐÃ BẬT' : '⚪ ĐÃ TẮT'
-      const nextRunLine = updated.isEnabled && updated.nextRunAt
-        ? `\n⏰ Lần gửi tiếp theo: *${formatDateTimeVN(updated.nextRunAt)}*`
-        : ''
+      const nextRunLine =
+        updated.isEnabled && updated.nextRunAt
+          ? `\n⏰ Lần gửi tiếp theo: <b>${escapeTelegramHtml(formatDateTimeVN(updated.nextRunAt))}</b>`
+          : ''
 
-      await ctx.reply(
-        `✅ *Cập nhật lịch báo cáo hàng ngày thành công!*\n\n• Trạng thái: *${statusText}*\n• Giờ gửi: *${updated.deliveryTime}*${nextRunLine}`,
-        { parse_mode: 'Markdown' }
+      await safeReplyHtml(
+        ctx,
+        `✅ <b>Cập nhật lịch báo cáo hàng ngày thành công!</b>\n\n• Trạng thái: <b>${statusText}</b>\n• Giờ gửi: <b>${escapeTelegramHtml(updated.deliveryTime)}</b>${nextRunLine}`
       )
       return
     }
@@ -194,13 +195,14 @@ export async function handleScheduleCommand(ctx: TeacherBotContext): Promise<voi
       })
 
       const statusText = updated.isEnabled ? '🟢 ĐÃ BẬT' : '⚪ ĐÃ TẮT'
-      const nextRunLine = updated.isEnabled && updated.nextRunAt
-        ? `\n⏰ Lần gửi tiếp theo: *${formatDateTimeVN(updated.nextRunAt)}*`
-        : ''
+      const nextRunLine =
+        updated.isEnabled && updated.nextRunAt
+          ? `\n⏰ Lần gửi tiếp theo: <b>${escapeTelegramHtml(formatDateTimeVN(updated.nextRunAt))}</b>`
+          : ''
 
-      await ctx.reply(
-        `✅ *Cập nhật lịch báo cáo hàng tuần thành công!*\n\n• Trạng thái: *${statusText}*\n• Ngày gửi: *${updated.dayOfWeekLabel || 'Thứ Hai'}*\n• Giờ gửi: *${updated.deliveryTime}*${nextRunLine}`,
-        { parse_mode: 'Markdown' }
+      await safeReplyHtml(
+        ctx,
+        `✅ <b>Cập nhật lịch báo cáo hàng tuần thành công!</b>\n\n• Trạng thái: <b>${statusText}</b>\n• Ngày gửi: <b>${escapeTelegramHtml(updated.dayOfWeekLabel || 'Thứ Hai')}</b>\n• Giờ gửi: <b>${escapeTelegramHtml(updated.deliveryTime)}</b>${nextRunLine}`
       )
       return
     }
@@ -208,12 +210,9 @@ export async function handleScheduleCommand(ctx: TeacherBotContext): Promise<voi
     // 4. Default: /schedule or /schedule status
     const summary = await getTeacherSchedulesService(teacherId)
     const message = formatSchedulesStatusMessage(teacherName, summary)
-    await ctx.reply(message, { parse_mode: 'Markdown' })
+    await safeReplyHtml(ctx, message)
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : String(err)
-    await ctx.reply(`❌ *Lỗi cấu hình lịch báo cáo:* ${escapeMarkdown(errorMsg)}`, {
-      parse_mode: 'Markdown'
-    })
+    await safeReplyHtml(ctx, `❌ <b>Lỗi cấu hình lịch báo cáo:</b> ${escapeTelegramHtml(errorMsg)}`)
   }
 }
-

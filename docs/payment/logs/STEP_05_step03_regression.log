@@ -1,0 +1,139 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ✅ audit secrets and track compliance: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+PASS 01 Paid order creates secure code, pending state, no enrollment
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`payment_code`)
+PASS 02 P2002 rolls back and retries entire order creation unit
+PASS 03 Business order code and payment code remain separate
+PASS 04 Expiry is exactly 30 minutes from creation
+PASS 05 Free course completes without bank config or payment code
+[Notification Socket.IO Dispatch Error]: Error: Socket.IO not initialized!
+    at getIO (D:\e-learning-project\e-learning_server\src\socket\initSocket.ts:244:18)
+    at pushNotificationService (D:\e-learning-project\e-learning_server\src\services\notification.service.ts:209:16)
+    at async createOrderService (D:\e-learning-project\e-learning_server\src\services\order.service.ts:231:5)
+    at async <anonymous> (D:\e-learning-project\e-learning_server\scripts\test_step03_sepay_payment_core.ts:176:22)
+    at async test (D:\e-learning-project\e-learning_server\scripts\test_step03_sepay_payment_core.ts:37:5)
+    at async main (D:\e-learning-project\e-learning_server\scripts\test_step03_sepay_payment_core.ts:173:5)
+[Notification Socket.IO Dispatch Error]: Error: Socket.IO not initialized!
+    at getIO (D:\e-learning-project\e-learning_server\src\socket\initSocket.ts:244:18)
+    at pushNotificationService (D:\e-learning-project\e-learning_server\src\services\notification.service.ts:209:16)
+    at async createOrderService (D:\e-learning-project\e-learning_server\src\services\order.service.ts:231:5)
+    at async <anonymous> (D:\e-learning-project\e-learning_server\scripts\test_step03_sepay_payment_core.ts:184:20)
+    at async test (D:\e-learning-project\e-learning_server\scripts\test_step03_sepay_payment_core.ts:37:5)
+    at async main (D:\e-learning-project\e-learning_server\scripts\test_step03_sepay_payment_core.ts:173:5)
+PASS 06 Existing manual paid and free service paths are unchanged
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+PASS 07 Concurrent creation reuses one active order
+PASS 08 Coupon discount is backend-calculated; unpaid usage remains zero
+PASS 09 Exact payment fulfills all durable effects atomically
+PASS 10 Underpayment
+PASS 11 Overpayment
+PASS 12 Unknown code
+PASS 13 Wrong bank account
+PASS 14 Outgoing transfer
+PASS 15 Expired order is preserved for review
+PASS 16 Duplicate transaction is idempotent
+PASS 17 Different transfer on completed order is reconciled without fulfillment
+prisma:error 
+Invalid `prisma.order.updateMany()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+prisma:error 
+Invalid `prisma.order.updateMany()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+PASS 18 Concurrent distinct and duplicate transfers fulfill once
+prisma:error 
+Invalid `prisma.paymentTransaction.create()` invocation:
+
+
+Foreign key constraint violated: `payment_transactions_order_id_fkey (index)`
+PASS 19 Database FK failure rolls back all critical writes
+prisma:error 
+Invalid `prisma.coupon.updateMany()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+PASS 20 Concurrent payments consume exactly one last coupon slot
+PASS 21 Correct raw HMAC passes
+PASS 22 Modified body fails HMAC
+PASS 23 Stale, future and malformed timestamps fail
+PASS 24 Missing/malformed signatures and empty secret fail
+prisma:error 
+Invalid `prisma.paymentWebhookEvent.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+PASS 25 Concurrent inbox ingestion creates one event
+PASS 26 Inbox failure metadata and due retry recover safely
+PASS 27 Duplicate delivery never resets terminal inbox
+PASS 28 Forged authentication object cannot fulfill or enter inbox
+PASS 29 BIGINT transaction identifiers retain exact precision
+PASS 30 VietQR uses encoded official URL and trusted order amount
+PASS 31 Expired attempt allows new order without editing historical row
+PASS 32 Manual pending order blocks opt-in conversion
+PASS 33 Existing enrollment is preserved and triggers manual review
+PASS 34 Claim ownership fences stale attempts
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`code`)
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`code`)
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`code`)
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`code`)
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`code`)
+PASS 35 P2002 retry budget is bounded
+[Notification Socket.IO Dispatch Error]: Error: Socket.IO not initialized!
+    at getIO (D:\e-learning-project\e-learning_server\src\socket\initSocket.ts:244:18)
+    at pushNotificationService (D:\e-learning-project\e-learning_server\src\services\notification.service.ts:209:16)
+    at async updateOrderStatusService (D:\e-learning-project\e-learning_server\src\services\order.service.ts:517:7)
+    at async <anonymous> (D:\e-learning-project\e-learning_server\scripts\test_step03_sepay_payment_core.ts:490:24)
+    at async test (D:\e-learning-project\e-learning_server\scripts\test_step03_sepay_payment_core.ts:37:5)
+    at async main (D:\e-learning-project\e-learning_server\scripts\test_step03_sepay_payment_core.ts:484:5)
+PASS 37 Historical manual approval still enrolls; SePay manual bypass is blocked
+PASS 38 Legacy completion and SePay cannot exceed shared coupon capacity
+PASS 39 Multi-use coupon increments cannot overshoot remaining capacity
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+PASS 40 Concurrent legacy and SePay creation leave one active purchase
+PASS 41 Non-owner manual authorization remains 403 for SePay orders
+PASS 42 Coupon eligibility is revalidated after money arrives
+PASS 43 Coupon increment rolls back with later fulfillment failure
+PASS 44 Canceled enrollment reactivates without resetting progress
+PASS 36 Cleanup restores original Orders/Coupons/Enrollments snapshot
+RESULT 44 passed; 0 failed; 44 total
+

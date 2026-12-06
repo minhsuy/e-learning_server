@@ -14,6 +14,8 @@ import { ENotificationType, UserRole } from '~/types/enum'
 import { ListQuery } from '~/types/type'
 import { toBaseSlug } from '~/utils/ultis'
 import { isValidUUID, withCompatId } from '~/utils/uuid'
+import { validateCoursePriceVnd } from '~/utils/checkoutMoney'
+import { CommissionValidationError } from '~/models/commission.model'
 import { pushNotificationService } from './notification.service'
 import { CreateCourseInput, UpdateCourseInput } from '~/models/course.model'
 
@@ -208,8 +210,22 @@ export const createCourseService = async (
 
     const normalizedType = toPrismaCourseType(type)
     const normalizedLevel = toPrismaCourseLevel(level)
-    const finalPrice = normalizedType === CourseType.FREE ? 0 : Number(price || 0)
-    const finalOldPrice = normalizedType === CourseType.FREE ? 0 : Number(old_price || 0)
+    let finalPrice: Prisma.Decimal | number = 0
+    let finalOldPrice: Prisma.Decimal | number = 0
+    if (normalizedType !== CourseType.FREE) {
+      try {
+        finalPrice = validateCoursePriceVnd(price === '' || price === undefined || price === null ? 0 : price, 'price').decimal
+        finalOldPrice = validateCoursePriceVnd(
+          old_price === '' || old_price === undefined || old_price === null ? 0 : old_price,
+          'old_price'
+        ).decimal
+      } catch (err: unknown) {
+        if (err instanceof CommissionValidationError) {
+          return { success: false, statusCode: 400, message: err.message }
+        }
+        throw err
+      }
+    }
 
     const requirements = Array.isArray(info?.requirements) ? info.requirements : []
     const benefits = Array.isArray(info?.benefits) ? info.benefits : []

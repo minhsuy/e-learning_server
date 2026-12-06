@@ -1,9 +1,9 @@
 # TMdemy Telegram Teacher Bot — TG-02 Account Linking API Specification
 
-**Version:** 1.0.0 (Account Linking & Authorization)  
+**Version:** 1.1.0 (Teacher & Admin Account Linking + Real-Time Payout Alerts)  
 **Target Audience:** Next.js Frontend Developers, Mobile Developers, Backend Engineers  
-**Base URL:** `/api/teacher/telegram`  
-**Authentication:** `Authorization: Bearer <accessToken>` (Role: `TEACHER`)  
+**Base URLs:** `/api/teacher/telegram` (`TEACHER`) | `/api/admin/telegram` (`ADMIN`)  
+**Authentication:** `Authorization: Bearer <accessToken>` (Persisted `ACTIVE` `TEACHER` or `ACTIVE` `ADMIN`)  
 
 ---
 
@@ -126,6 +126,58 @@ The **TMdemy Teacher Telegram Linking API** establishes a secure, 1-to-1 associa
 ```
 - **Error Responses:**
   - `404 Not Found`: Teacher has no linked Telegram account.
+
+---
+
+## 2B. Admin REST Endpoints Specification (`/api/admin/telegram`)
+
+All `/api/admin/telegram/*` endpoints require verified JWT authentication AND persisted PostgreSQL verification (`role = ADMIN`, `status = ACTIVE` — returns `403 Forbidden` if `INACTIVE` or wrong role) and set `Cache-Control: no-store`.
+
+### 2B.1 Generate Admin Linking Token & Deep Link
+- **Method & Route:** `POST /api/admin/telegram/link-token`
+- **Access Level:** Private (`Authorization: Bearer <admin_token>`, persisted `ACTIVE` `ADMIN`)
+- **Rate Limit:** 10 requests per 15-minute rolling window per admin
+- **Response (`201 Created`):**
+```json
+{
+  "success": true,
+  "statusCode": 201,
+  "data": {
+    "token": "4a7f9b2c8e1d5a3f7b0c9e2a4d8f1b6c3e7a9d0f2b4c8e1a5d9f3b7c0e2a4d8f",
+    "deepLink": "https://t.me/tmdemy_bot?start=link_4a7f9b2c8e1d5a3f7b0c9e2a4d8f1b6c3e7a9d0f2b4c8e1a5d9f3b7c0e2a4d8f",
+    "expiresAt": "2026-11-22T13:45:00.000Z",
+    "expiresInMinutes": 15
+  }
+}
+```
+- **Error Responses:** `401 Unauthorized`, `403 Forbidden` (non-admin or `INACTIVE` admin), `409 Conflict` (admin already linked), `429 Too Many Requests`.
+
+### 2B.2 Get Admin Linking Status
+- **Method & Route:** `GET /api/admin/telegram/status`
+- **Access Level:** Private (`ACTIVE` `ADMIN`)
+- **Response (`200 OK`):** `{ success: true, statusCode: 200, data: { isLinked: boolean, account: TelegramAccountDTO | null } }`.
+
+### 2B.3 Unlink Admin Telegram Account
+- **Method & Route:** `DELETE /api/admin/telegram/unlink`
+- **Access Level:** Private (`ACTIVE` `ADMIN`)
+- **Response (`200 OK`):** `{ success: true, statusCode: 200, message: "Hủy liên kết tài khoản Telegram thành công" }`.
+- **Error Responses:** `403 Forbidden`, `404 Not Found` (admin has no linked Telegram account).
+
+### 2B.4 Real-Time Payout Request Alert Format (Bot -> Linked Active Admins)
+Whenever a Teacher submits a new withdrawal request (`POST /api/teacher/payouts`), the backend dispatches a strictly post-commit, asynchronous, fail-open Markdown notification to every linked `ACTIVE` `ADMIN` Telegram chat:
+```text
+💸 *YÊU CẦU RÚT TIỀN MỚI TỪ GIẢNG VIÊN*
+
+• *Mã lệnh:* `PO-20261122-AB12CD`
+• *Giảng viên:* TeacherName (`t***e@domain.com`)
+• *Số tiền yêu cầu:* *250.000 VND*
+• *Ngân hàng:* Vietcombank — STK `****6789` — NGUYEN VAN A
+• *Ghi chú giảng viên:* Rút tiền đợt 1
+• *Thời gian tạo:* 20:30:00 22/11/2026 (GMT+7)
+
+👉 Vui lòng truy cập trang Quản trị Hoa hồng & Rút tiền (`/admin/commissions`) trên hệ thống TMdemy để kiểm duyệt và chuyển khoản.
+```
+- **Role Isolation in Bot:** Linked `ADMIN` accounts can run `/account`, `/status`, `/unlink`, and `/help`. Teacher-only analytics commands (`/revenue`, `/orders`, `/students`, `/courses`, `/report`, `/schedule`) and Gemini teacher analytics queries remain strictly isolated to `TEACHER` accounts.
 
 ---
 

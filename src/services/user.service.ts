@@ -18,6 +18,7 @@ import {
   markUserAsVerified,
   updateRefreshToken,
   updateUser,
+  USER_PUBLIC_PROFILE_SELECT,
   USER_PUBLIC_SELECT
 } from '~/repositories/user.repository'
 import { generateAccessToken, generateRefreshToken } from '~/middlewares/generateToken'
@@ -434,6 +435,55 @@ export const changePasswordService = async (
   return { success: true, message: 'Password changed successfully' }
 }
 
+// GET PUBLIC USER PROFILE (PII-FREE, UNAUTHENTICATED SAFE)
+export const getPublicUserProfileService = async (
+  { id }: { id: string },
+  tx?: PrismaTransactionClient
+): Promise<ServiceResponse> => {
+  if (!id || !isValidUUID(id)) {
+    return {
+      success: false,
+      statusCode: 400,
+      message: 'Invalid user id'
+    }
+  }
+
+  const user = await findUserById(id, { select: USER_PUBLIC_PROFILE_SELECT }, tx)
+  if (!user) {
+    return {
+      success: false,
+      statusCode: 404,
+      message: 'User not found'
+    }
+  }
+
+  const publicProfile = {
+    id: user.id,
+    username: user.username,
+    avatar: user.avatar || '',
+    bio: user.bio || '',
+    role: (user.role || 'USER').toLowerCase(),
+    socialFacebook: user.socialFacebook || '',
+    socialInstagram: user.socialInstagram || '',
+    socialGithub: user.socialGithub || '',
+    socialLinks: {
+      facebook: user.socialFacebook || '',
+      instagram: user.socialInstagram || '',
+      github: user.socialGithub || ''
+    },
+    xpTotal: user.xpTotal ?? 0,
+    currentStreak: user.currentStreak ?? 0,
+    longestStreak: user.longestStreak ?? 0,
+    createdAt: user.createdAt
+  }
+
+  return {
+    success: true,
+    message: 'Get user info successfully !',
+    data: withCompatId(publicProfile)
+  }
+}
+
 // GET LIST TEACHER
 export const getListTeachersService = async (params: any, tx?: PrismaTransactionClient) => {
   const { page = 1, limit = 10, search, sortBy = 'createdAt' } = params
@@ -456,7 +506,6 @@ export const getListTeachersService = async (params: any, tx?: PrismaTransaction
       username: teacher.username,
       avatar: teacher.avatar,
       bio: teacher.bio,
-      phone: teacher.phone,
       socialLinks: {
         facebook: teacher.socialFacebook || '',
         instagram: teacher.socialInstagram || '',

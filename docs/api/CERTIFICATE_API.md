@@ -151,25 +151,27 @@ Base URL: `{{BASE_URL}}` (Mặc định: `http://localhost:3002`)
 
 ---
 
-## 4. GET /api/certificates/verify/:code
+## 4. GET /api/public/certificates/:code/verify (và Legacy Alias GET /api/certificates/verify/:code)
 
 ### Method & Endpoint
 * **Method**: `GET`
-* **Endpoint**: `/api/certificates/verify/:code`
-* **Purpose**: **Public Verification Endpoint** — Xác thực tính hợp lệ của chứng chỉ thông qua mã code công khai (hoặc quét mã QR trên chứng chỉ PDF).
+* **Canonical Endpoint**: `/api/public/certificates/:code/verify`
+* **Legacy Alias**: `/api/certificates/verify/:code`
+* **Purpose**: **Public Verification Endpoint** — Xác thực tính hợp lệ của chứng chỉ thông qua mã code công khai (hoặc quét mã QR ISO/IEC 18004 trên chứng chỉ PDF). Tương thích hoàn toàn với cả mã cũ (`8` ký tự hex) và mã mới (`24` ký tự hex / `96-bit` entropy).
 * **Authentication**: **None** (Công khai, không yêu cầu JWT).
+* **Rate Limiting**: IP-based sliding window **`60` requests / `60s` per IP** (`X-RateLimit-Limit`, `X-RateLimit-Remaining`, `Retry-After` khi vượt ngưỡng -> `429 Too Many Requests`).
 * **Route Parameters**:
-  * `code`: Chuỗi mã chứng chỉ (VD: `TMDEMY-CERT-2026-7844F28C` hoặc UUID).
+  * `code`: Chuỗi mã chứng chỉ (VD: `TMDEMY-CERT-2026-A1B2C3D4E5F60718293A4B5C`, `TMDEMY-CERT-2026-F865686A` hoặc UUID).
 
 ### Bảo mật & Quyền riêng tư (Zero Leak Security Model)
 Để tuân thủ tiêu chuẩn an toàn thông tin và bảo vệ quyền riêng tư người học:
 * Không yêu cầu JWT token.
-* **Tuyệt đối không để lộ**: `userId`, internal database IDs, `email`, `phone`, `password`, Cloudinary secret keys hoặc thông tin tài khoản ngân hàng/order.
-* **Chỉ công khai các dữ liệu đã được phép**:
-  * Thông tin học viên: `name`, `avatar`.
-  * Thông tin khóa học: `title`, `slug`, `thumbnail`.
-  * Thông tin giảng viên: `name`.
-  * Thông tin chứng chỉ: `code`, `grade`, `issueDate` (`createdAt`), `certificateUrl`.
+* **Tuyệt đối không để lộ**: `userId`, internal database IDs, `authorId`, `email`, `phone`, `password`, Cloudinary secret keys hoặc thông tin tài khoản ngân hàng/order.
+* **Chỉ công khai các dữ liệu đã được chuẩn hóa**:
+  * Thông tin chứng chỉ: `isValid`, `status`, `code`, `grade`, `issuedAt`, `issueDate`, `certificateUrl`, `verifyUrl`.
+  * Thông tin học viên: `student.displayName`, `student.username`, `student.avatar`, `student.portfolioSlug`.
+  * Thông tin khóa học: `course.title`, `course.slug`, `course.image`, `course.level`, `course.categoryName`, `course.techniques`.
+  * Thông tin giảng viên: `instructor.displayName`, `instructor.username`.
 
 ### Success Response
 * **HTTP Status**: `200 OK`
@@ -179,21 +181,31 @@ Base URL: `{{BASE_URL}}` (Mặc định: `http://localhost:3002`)
     "success": true,
     "message": "Certificate verified successfully",
     "data": {
-      "code": "TMDEMY-CERT-2026-7844F28C",
-      "certificateUrl": "https://res.cloudinary.com/dxostp23y/raw/upload/certificates/certificate_uuid.pdf",
+      "isValid": true,
+      "status": "VERIFIED",
+      "code": "TMDEMY-CERT-2026-A1B2C3D4E5F60718293A4B5C",
       "grade": 100,
-      "issueDate": "2026-03-01T11:00:00.000Z",
+      "issuedAt": "2026-10-21T14:00:07.757Z",
+      "issueDate": "2026-10-21T14:00:07.757Z",
+      "certificateUrl": "https://res.cloudinary.com/<cloud_name>/raw/upload/certificates/certificate_uuid.pdf",
+      "verifyUrl": "http://localhost:3000/verify/TMDEMY-CERT-2026-A1B2C3D4E5F60718293A4B5C",
       "student": {
-        "name": "Nguyễn Văn A",
-        "avatar": "https://example.com/avatar.jpg"
+        "displayName": "Thai Minh",
+        "username": "Thai Minh",
+        "avatar": "https://example.com/avatar.jpg",
+        "portfolioSlug": null
       },
       "course": {
         "title": "ReactJS Advanced - Update 2025",
         "slug": "reactjs-advanced-update-2025",
-        "thumbnail": "https://example.com/thumb.jpg",
-        "author": {
-          "name": "Giảng Viên TMDEMY"
-        }
+        "image": "https://example.com/thumb.jpg",
+        "level": "ADVANCED",
+        "categoryName": "Web Development",
+        "techniques": ["React", "TypeScript"]
+      },
+      "instructor": {
+        "displayName": "Teacher Name",
+        "username": "Teacher Name"
       }
     }
   }
@@ -205,5 +217,13 @@ Base URL: `{{BASE_URL}}` (Mặc định: `http://localhost:3002`)
   {
     "success": false,
     "message": "Certificate not found or invalid verification code"
+  }
+  ```
+* **429 Too Many Requests**: Vượt giới hạn `60` yêu cầu / `60s` theo IP:
+  ```json
+  {
+    "success": false,
+    "statusCode": 429,
+    "message": "Too many certificate verification requests from this IP. Please wait 60 seconds before retrying."
   }
   ```

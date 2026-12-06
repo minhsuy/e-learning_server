@@ -2,11 +2,7 @@ import { Server as IOServer, Socket } from 'socket.io'
 import { verifyToken } from '~/middlewares/verifyToken'
 import { isValidUUID } from '~/utils/uuid'
 import { isUserInConversation } from '~/repositories/conversationParticipant.repository'
-import {
-  createMessageService,
-  deleteMessageService,
-  updateMessageService
-} from '~/services/message.service'
+import { createMessageService, deleteMessageService, updateMessageService } from '~/services/message.service'
 
 let io: IOServer
 
@@ -84,7 +80,14 @@ export const initSocket = (server: any) => {
           return
         }
 
-        socket.join(conversationId)
+        await socket.join(conversationId)
+        // Revocation can commit after the first membership read and evict before
+        // this join. Recheck after joining so that race cannot retain the room.
+        if (!(await isUserInConversation(conversationId, userId))) {
+          await socket.leave(conversationId)
+          socket.emit('errorMessage', 'Access denied to conversation')
+          return
+        }
         console.log(`Socket ${socket.id} (user ${userId}) joined room ${conversationId}`)
       } catch (err) {
         console.error('Error in socket join:', err)
@@ -243,4 +246,11 @@ export const initSocket = (server: any) => {
 export const getIO = () => {
   if (!io) throw new Error('Socket.IO not initialized!')
   return io
+}
+
+// Called only after durable entitlement revocation commits. HTTP-only test apps
+// do not initialize Socket.IO; production evicts all of this user's live sockets.
+export const leaveConversationRoomsForUser = (userId: string, conversationIds: string[]) => {
+  if (!io) return
+  for (const conversationId of conversationIds) io.in(userId).socketsLeave(conversationId)
 }

@@ -16,7 +16,7 @@ export const createCourseByTeacherController = asyncHandler(async (req: Request,
 
 // update course
 
-export const updateCourseByTeacherController = asyncHandler(async (req: Request, res: Response): Promise<any> => {
+export const updateCourseByTeacherController = asyncHandler(async (req: Request<{ id: string }>, res: Response): Promise<any> => {
   const { id } = req.params
   const { userId, role } = req.user as { userId: string; role: string }
   const result = await updateCourseByTeacherService({ courseId: id, teacherId: userId, payload: req.body })
@@ -33,7 +33,7 @@ export const getCoursesByTeacherController = asyncHandler(async (req: Request, r
 
 // delete course
 
-export const deleteCourseByTeacherController = asyncHandler(async (req: Request, res: Response): Promise<any> => {
+export const deleteCourseByTeacherController = asyncHandler(async (req: Request<{ id: string }>, res: Response): Promise<any> => {
   const { id } = req.params
   const { userId } = req.user as { userId: string }
   const result = await deleteCoursesByTeacherService({ courseId: id, teacherId: userId })

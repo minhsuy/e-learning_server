@@ -1,0 +1,16 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🗂️ backup and recover secrets: https://dotenvx.com/ops
+{
+  "database": "tmdemy_step091_test_3ec7189c8206",
+  "status": "CREATED",
+  "commissionActivated": false,
+  "policy": {
+    "id": "60aff05d-396b-454c-ae50-1fb982a54b13",
+    "version": 1,
+    "name": "TMdemy Standard Commission",
+    "teacherRateBps": 7000,
+    "platformRateBps": 3000,
+    "holdingPeriodDays": 7,
+    "status": "ACTIVE",
+    "createdById": "aed2abdf-b980-4749-9063-791a0d00c6e6"
+  }
+}

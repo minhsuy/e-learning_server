@@ -9,7 +9,8 @@ import { countLessons, findLessonById, findLessonsByCourse } from '~/repositorie
 import { findCourseById } from '~/repositories/course.repository'
 import { findEnrollmentByUserAndCourse, updateEnrollmentProgress } from '~/repositories/enrollment.repository'
 import { awardLessonCompletionXP } from '~/services/xp.service'
-import { recordLearningActivityStreak } from '~/services/streak.service'
+import { recordMeaningfulLearningActivity } from '~/services/streak.service'
+import { recordCourseLearningActivityService } from '~/services/studyReminderActivity.service'
 import { ServiceResponse } from '~/types/type'
 import { withCompatId } from '~/utils/uuid'
 
@@ -43,7 +44,7 @@ export const markLessonCompleteService = async ({
 
   // 3. Verify User Enrollment in PostgreSQL
   const enrollment = await findEnrollmentByUserAndCourse(userId, courseId)
-  if (!enrollment) {
+  if (!enrollment || !['ACTIVE', 'COMPLETED'].includes(enrollment.status)) {
     return { success: false, statusCode: 403, message: 'You are not enrolled in this course' }
   }
 
@@ -74,21 +75,54 @@ export const markLessonCompleteService = async ({
     isCompleted ? enrollment.completedAt || new Date() : enrollment.completedAt
   )
 
-  // 8. Award Lesson Completion XP and update Streak atomically if not already completed
+  // 8. Record meaningful learning activity (course activity + streak) and award XP
+  let streakInfo: {
+    currentStreak: number
+    longestStreak: number
+    dailyXpAwarded: number
+    isFirstActivityToday: boolean
+  } | null = null
+
   if (!wasAlreadyCompleted) {
     try {
       await awardLessonCompletionXP({ userId, lessonId })
-      await recordLearningActivityStreak({ userId })
-    } catch {
-      // Non-blocking fallback for edge cases; gamification services handle
-      // idempotency and database unique conflicts internally.
+      const activityRes = await recordMeaningfulLearningActivity({
+        userId,
+        courseId,
+        activityType: 'LESSON_COMPLETED'
+      })
+      if (activityRes.streak.success) {
+        streakInfo = {
+          currentStreak: activityRes.streak.currentStreak,
+          longestStreak: activityRes.streak.longestStreak,
+          dailyXpAwarded: activityRes.streak.dailyXpAwarded,
+          isFirstActivityToday: activityRes.streak.isFirstActivityToday
+        }
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err)
+      console.error(`[ProgressService] Failed to record XP/streak for user ${userId}, lesson ${lessonId}: ${msg}`)
+    }
+  } else {
+    try {
+      await recordCourseLearningActivityService({
+        userId,
+        courseId,
+        activityType: 'LESSON_PROGRESS_UPDATED'
+      })
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err)
+      console.error(`[ProgressService] Failed to update course activity for user ${userId}, course ${courseId}: ${msg}`)
     }
   }
 
   return {
     success: true,
     message: 'Lesson marked as completed',
-    data: { progress: percent }
+    data: {
+      progress: percent,
+      ...(streakInfo ? { streak: streakInfo } : {})
+    }
   }
 }
 
@@ -115,7 +149,7 @@ export const unmarkLessonCompleteService = async ({
 
   // 3. Verify User Enrollment in PostgreSQL
   const enrollment = await findEnrollmentByUserAndCourse(userId, courseId)
-  if (!enrollment) {
+  if (!enrollment || !['ACTIVE', 'COMPLETED'].includes(enrollment.status)) {
     return { success: false, statusCode: 403, message: 'You are not enrolled in this course' }
   }
 

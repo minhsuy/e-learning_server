@@ -1,0 +1,41 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  write to custom object with { processEnv: myObject }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  write to custom object with { processEnv: myObject }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ✅ audit secrets and track compliance: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  write to custom object with { processEnv: myObject }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent building .env in docker: https://dotenvx.com/prebuild
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔄 add secrets lifecycle management: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🗂️ backup and recover secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 📡 add observability to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 📡 add observability to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🛠️  run anywhere with `dotenvx run -- yourcommand`
+=== STEP 09.6 FINAL END-TO-END ACCEPTANCE SUITE (DB: tmdemy_step096_test_bfdaec747b9b) ===
+PASS [STAGE-1] Pre-activation baseline (enabled=false, 0 balances, activePolicy=null), 409 enable without policy, 201 create Policy v1 (70/30, 7d), 200 activate Commission
+{"component":"commission","event":"commission_recognized","orderId":"e06a78d0-78a5-4c3d-9e44-fd913be88dd6","paymentTransactionId":"eab7d29e-c7a0-436a-a520-84cee9722584","earningId":"d31fda52-9054-442b-a21b-ef71e2355037","policyVersion":1,"outcome":"PENDING","durationMs":194}
+PASS [STAGE-2] SePay settlement (500k - 100k = 400k -> 280k/120k PENDING + EARNING_RECOGNIZED), duplicate replay idempotent, FREE & Manual orders excluded
+{"component":"commission","event":"release_sweep_started","processedCount":2}
+{"component":"commission","event":"earning_not_due","earningId":"0532bcd6-dbc5-4690-acc6-8822fec3a313","teacherId":"9644a645-586f-47e1-8987-6439b1bd6918","outcome":"NOT_DUE","durationMs":49}
+{"component":"commission","event":"earning_released","earningId":"15224ffb-f008-4e94-875a-953cc2b8b311","teacherId":"9644a645-586f-47e1-8987-6439b1bd6918","outcome":"RELEASED","durationMs":235,"releaseDelayMs":7200300}
+{"component":"commission","event":"release_sweep_completed","durationMs":284,"processedCount":2,"releasedCount":1,"skippedCount":1,"failedCount":0,"overdueCount":1}
+{"component":"commission","event":"release_sweep_started","processedCount":1}
+{"component":"commission","event":"earning_not_due","earningId":"0532bcd6-dbc5-4690-acc6-8822fec3a313","teacherId":"9644a645-586f-47e1-8987-6439b1bd6918","outcome":"NOT_DUE","durationMs":24}
+{"component":"commission","event":"release_sweep_completed","durationMs":36,"processedCount":1,"releasedCount":0,"skippedCount":1,"failedCount":0,"overdueCount":1}
+{"component":"commission","event":"release_sweep_started","processedCount":1}
+{"component":"commission","event":"earning_released","earningId":"0532bcd6-dbc5-4690-acc6-8822fec3a313","teacherId":"9644a645-586f-47e1-8987-6439b1bd6918","outcome":"RELEASED","durationMs":12,"releaseDelayMs":819}
+{"component":"commission","event":"release_sweep_completed","durationMs":16,"processedCount":1,"releasedCount":1,"skippedCount":0,"failedCount":0,"overdueCount":0}
+PASS [STAGE-3] Release Worker: 0 premature releases before availableAt, atomic PENDING->AVAILABLE + EARNING_RELEASED on maturation, idempotent duplicate sweep, release succeeds while Commission DISABLED
+PASS [STAGE-4] All 14 Teacher & Admin HTTP endpoints: exact whole-VND strings, Cache-Control: no-store, cross-teacher 403 & ?teacherId= 400, commercial sales analytics unaffected, STEP 10 payouts 404
+{"component":"commission","event":"reconciliation_completed","durationMs":71,"anomalyCount":0,"status":"CONSISTENT"}
+PASS [STAGE-5] GET /api/admin/earnings/reconciliation returns CONSISTENT, automaticRepair=false, 0 discrepancies, 0 VND signed & absolute drift
+
+====================================================================
+STEP 09.6 FINAL END-TO-END ACCEPTANCE SUMMARY
+  TOTAL PASSED: 5
+  TOTAL FAILED: 0
+====================================================================

@@ -1,10 +1,11 @@
-import { getTeacherProfileByTelegramIdService } from '~/services/telegramTeacher.service'
 import {
-  recognizeAnalyticsIntent,
-  tryDeterministicIntentRecognition
-} from '~/services/geminiIntent.service'
+  getLinkedProfileByTelegramIdService,
+  getTeacherProfileByTelegramIdService
+} from '~/services/telegramTeacher.service'
+import { recognizeAnalyticsIntent, tryDeterministicIntentRecognition } from '~/services/geminiIntent.service'
 import { executeRecognizedAnalyticsIntent } from '~/services/analyticsDispatcher.service'
 import { TeacherBotContext } from '../types'
+import { escapeTelegramHtml, safeReplyHtml } from '../utils/telegramFormatting'
 
 /**
  * TMDEMY — TELEGRAM NATURAL LANGUAGE AI MESSAGE HANDLER (TG-01, TG-04B)
@@ -48,22 +49,37 @@ export const handleDefaultMessage = async (ctx: TeacherBotContext): Promise<void
   }
 
   // 5. Teacher authorization check (TG-02A)
-  const profile =
-    ctx.teacherProfile || (await getTeacherProfileByTelegramIdService(telegramUserId))
+  const profile = ctx.teacherProfile || (await getTeacherProfileByTelegramIdService(telegramUserId))
 
   if (!profile || profile.status !== 'ACTIVE' || profile.role.toUpperCase() !== 'TEACHER') {
-    await ctx.reply(
+    const linkedProfile = await getLinkedProfileByTelegramIdService(telegramUserId)
+    if (linkedProfile && linkedProfile.role.toLowerCase() === 'admin') {
+      await safeReplyHtml(
+        ctx,
+        [
+          'ℹ️ <b>TÍNH NĂNG HỎI ĐÁP THỐNG KÊ DÀNH CHO GIẢNG VIÊN</b>',
+          '',
+          'Chức năng hỏi đáp phân tích khóa học bằng ngôn ngữ tự nhiên chỉ áp dụng cho tài khoản Giảng viên (<code>TEACHER</code>).',
+          '',
+          '🔔 Tài khoản <b>Quản trị viên (ADMIN)</b> của bạn đã được liên kết để nhận thông báo tự động theo thời gian thực khi Giảng viên gửi yêu cầu rút tiền.',
+          '👉 Bạn có thể dùng <code>/account</code>, <code>/status</code>, <code>/unlink</code> hoặc <code>/help</code>.'
+        ].join('\n')
+      )
+      return
+    }
+
+    await safeReplyHtml(
+      ctx,
       [
-        '🔒 *YÊU CẦU XÁC THỰC GIẢNG VIÊN*',
+        '🔒 <b>YÊU CẦU XÁC THỰC GIẢNG VIÊN</b>',
         '',
         'Tài khoản Telegram của bạn chưa được liên kết với bất kỳ tài khoản Giảng viên nào trên TMdemy, hoặc tài khoản đã bị vô hiệu hóa.',
         '',
-        '👉 *Hướng dẫn liên kết:*',
+        '👉 <b>Hướng dẫn liên kết:</b>',
         '1. Đăng nhập trang quản trị Giảng viên trên TMdemy.',
-        '2. Vào mục "Cài đặt tài khoản" > "Liên kết Telegram" để lấy mã liên kết.',
-        '3. Nhấp vào liên kết trực tiếp hoặc gửi lệnh `/link <mã_liên_kết>` tại đây.'
-      ].join('\n'),
-      { parse_mode: 'Markdown' }
+        '2. Vào mục "Cài đặt tài khoản" &gt; "Liên kết Telegram" để lấy mã liên kết.',
+        '3. Nhấp vào liên kết trực tiếp hoặc gửi lệnh <code>/link &lt;mã_liên_kết&gt;</code> tại đây.'
+      ].join('\n')
     )
     return
   }
@@ -90,86 +106,86 @@ export const handleDefaultMessage = async (ctx: TeacherBotContext): Promise<void
   switch (intentResult.status) {
     case 'RECOGNIZED': {
       // Execute the verified teacher-scoped analytics service
-      const execResult = await executeRecognizedAnalyticsIntent(
-        profile.userId,
-        profile.username,
-        intentResult
-      )
+      const execResult = await executeRecognizedAnalyticsIntent(profile.userId, profile.username, intentResult)
 
       if (execResult.success) {
-        await ctx.reply(execResult.formattedMessage, { parse_mode: 'Markdown' })
+        await safeReplyHtml(ctx, execResult.formattedMessage)
       } else {
-        await ctx.reply(
+        await safeReplyHtml(
+          ctx,
           [
-            `❌ *${execResult.errorMessage}*`,
+            `❌ <b>${escapeTelegramHtml(execResult.errorMessage)}</b>`,
             '',
-            '💡 *Gợi ý:* Bạn có thể sử dụng các lệnh trực tiếp:',
-            '• `/revenue` - Báo cáo doanh thu',
-            '• `/orders` - Thống kê đơn hàng',
-            '• `/students` - Thống kê học viên',
-            '• `/courses` - Hiệu quả khóa học',
-            '• `/report` - Báo cáo tổng hợp'
-          ].join('\n'),
-          { parse_mode: 'Markdown' }
+            '💡 <b>Gợi ý:</b> Bạn có thể sử dụng các lệnh trực tiếp:',
+            '• <code>/revenue</code> - Báo cáo doanh thu',
+            '• <code>/orders</code> - Thống kê đơn hàng',
+            '• <code>/students</code> - Thống kê học viên',
+            '• <code>/courses</code> - Hiệu quả khóa học',
+            '• <code>/report</code> - Báo cáo tổng hợp'
+          ].join('\n')
         )
       }
       break
     }
 
     case 'AMBIGUOUS': {
-      await ctx.reply(
+      await safeReplyHtml(
+        ctx,
         [
-          '❓ *CÂU HỎI CHƯA ĐỦ RÕ RÀNG*',
+          '❓ <b>CÂU HỎI CHƯA ĐỦ RÕ RÀNG</b>',
           '',
-          intentResult.clarificationPrompt ||
-            'Bạn muốn xem thông tin về doanh thu, đơn hàng, học viên hay hiệu quả khóa học?',
+          escapeTelegramHtml(
+            intentResult.clarificationPrompt ||
+              'Bạn muốn xem thông tin về doanh thu, đơn hàng, học viên hay hiệu quả khóa học?'
+          ),
           '',
-          '💡 *Gợi ý câu hỏi:*',
+          '💡 <b>Gợi ý câu hỏi:</b>',
           '• "Tháng này tôi kiếm được bao nhiêu tiền?"',
           '• "Hôm nay có bao nhiêu đơn hàng mới?"',
           '• "7 ngày qua có bao nhiêu học viên đăng ký?"',
           '• "Khóa học nào bán chạy nhất của tôi?"',
-          '• Hoặc gõ lệnh `/help` để xem danh sách lệnh nhanh.'
-        ].join('\n'),
-        { parse_mode: 'Markdown' }
+          '• Hoặc gõ lệnh <code>/help</code> để xem danh sách lệnh nhanh.'
+        ].join('\n')
       )
       break
     }
 
     case 'UNSUPPORTED': {
-      await ctx.reply(
+      await safeReplyHtml(
+        ctx,
         [
-          'ℹ️ *YÊU CẦU NGOÀI PHẠM VI HỖ TRỢ*',
+          'ℹ️ <b>YÊU CẦU NGOÀI PHẠM VI HỖ TRỢ</b>',
           '',
-          intentResult.explanation ||
-            'Hiện tại Bot hỗ trợ giải đáp các câu hỏi về doanh thu, đơn hàng, học viên và hiệu quả khóa học của bạn trên TMdemy.',
+          escapeTelegramHtml(
+            intentResult.explanation ||
+              'Hiện tại Bot hỗ trợ giải đáp các câu hỏi về doanh thu, đơn hàng, học viên và hiệu quả khóa học của bạn trên TMdemy.'
+          ),
           '',
-          '💡 *Bạn có thể thử hỏi:*',
+          '💡 <b>Bạn có thể thử hỏi:</b>',
           '• "Doanh thu tháng này bao nhiêu?"',
           '• "Hôm nay có mấy đơn hàng hoàn thành?"',
           '• "Khóa học nào của tôi có doanh thu cao nhất?"',
-          '• Hoặc sử dụng các lệnh: `/revenue`, `/orders`, `/students`, `/courses`, `/report`'
-        ].join('\n'),
-        { parse_mode: 'Markdown' }
+          '• Hoặc sử dụng các lệnh: <code>/revenue</code>, <code>/orders</code>, <code>/students</code>, <code>/courses</code>, <code>/report</code>'
+        ].join('\n')
       )
       break
     }
 
     case 'ERROR':
     default: {
-      await ctx.reply(
+      await safeReplyHtml(
+        ctx,
         [
-          '⚠️ *DỊCH VỤ PHÂN TÍCH AI TẠM THỜI GIÁN ĐOẠN*',
+          '⚠️ <b>DỊCH VỤ PHÂN TÍCH AI TẠM THỜI GIÁN ĐOẠN</b>',
           '',
           'Hiện tại chức năng hỏi đáp tự nhiên qua AI đang tạm thời không khả dụng.',
           'Bạn vẫn có thể tra cứu số liệu trực tiếp qua các câu lệnh nhanh:',
-          '• `/revenue` - Báo cáo doanh thu',
-          '• `/orders` - Thống kê đơn hàng',
-          '• `/students` - Thống kê học viên',
-          '• `/courses` - Hiệu quả khóa học',
-          '• `/report` - Báo cáo tổng hợp'
-        ].join('\n'),
-        { parse_mode: 'Markdown' }
+          '• <code>/revenue</code> - Báo cáo doanh thu',
+          '• <code>/orders</code> - Thống kê đơn hàng',
+          '• <code>/students</code> - Thống kê học viên',
+          '• <code>/courses</code> - Hiệu quả khóa học',
+          '• <code>/report</code> - Báo cáo tổng hợp'
+        ].join('\n')
       )
       break
     }

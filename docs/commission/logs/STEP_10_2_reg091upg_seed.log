@@ -1,0 +1,4 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🛠️  run anywhere with `dotenvx run -- yourcommand`
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  specify custom .env file path with { path: '/custom/path/.env' }
+[SAFETY] Verified isolated upgrade DB via SELECT current_database(): tmdemy_step091_upg_c6c9048cc44b
+PASS [UPGRADE] Seeded 17-migration baseline fixture (tablesSha256=88421ff17571a84d..., analyticsSha256=8be5ccb544bf100f...)

@@ -1,13 +1,23 @@
 import { prisma, PrismaTransactionClient } from '~/config/prisma'
 import {
   createXPTransaction,
+  createXPTransactionIfNotExists,
   findXPTransactionByEventKey,
   findXPTransactionsByUser,
   countXPTransactionsByUser,
+  getUserStreakInfoForUpdate,
   incrementUserXp
 } from '~/repositories/xp.repository'
 import { findUserById } from '~/repositories/user.repository'
-import { XP_REWARDS, CODING_EXERCISE_REWARDS, XPTransactionType, getRankFromXp, getRankDetailFromXp } from '~/models/xp.model'
+import { CLEAN_CODE_BONUS_XP } from '~/models/codingMentor.model'
+import {
+  XP_REWARDS,
+  CODING_EXERCISE_REWARDS,
+  XPTransactionType,
+  getRankFromXp,
+  getRankDetailFromXp
+} from '~/models/xp.model'
+import { computeEffectiveStreakState } from '~/services/streak.service'
 import { isValidUUID } from '~/utils/uuid'
 import { ServiceResponse } from '~/types/type'
 
@@ -84,6 +94,10 @@ export const awardLessonCompletionXP = async (
   const xpAmount = XP_REWARDS.LESSON_COMPLETED
 
   const executeAtomicAward = async (clientTx: PrismaTransactionClient): Promise<AwardLessonXpResult> => {
+    // 0. Acquire users(id) FOR UPDATE BEFORE inserting child xp_transactions so PostgreSQL
+    //    never upgrades FK FOR KEY SHARE -> FOR NO KEY UPDATE concurrently with submitQuizService (40P01).
+    await getUserStreakInfoForUpdate(userId, clientTx)
+
     // 1. Check existing transaction by deterministic eventKey (pre-check)
     const existing = await findXPTransactionByEventKey(eventKey, clientTx)
     if (existing) {
@@ -368,9 +382,20 @@ export const awardCodingExerciseCompletionXP = async (
         : CODING_EXERCISE_REWARDS.EASY
 
   const executeAtomicAward = async (clientTx: PrismaTransactionClient): Promise<AwardCodingExerciseXpResult> => {
-    // 1. Check existing transaction by deterministic eventKey (pre-check)
-    const existing = await findXPTransactionByEventKey(eventKey, clientTx)
-    if (existing) {
+    // MNT-08: Use ON CONFLICT DO NOTHING (`createXPTransactionIfNotExists`) so concurrent
+    // duplicates NEVER trigger P2002 / PostgreSQL 25P02 aborts inside an outer caller transaction.
+    const inserted = await createXPTransactionIfNotExists(
+      {
+        userId,
+        amount: xpAmount,
+        type: XPTransactionType.CODING_EXERCISE_COMPLETED,
+        eventKey
+      },
+      clientTx
+    )
+
+    if (!inserted) {
+      const existing = await findXPTransactionByEventKey(eventKey, clientTx)
       return {
         success: true,
         awarded: false,
@@ -381,19 +406,8 @@ export const awardCodingExerciseCompletionXP = async (
       }
     }
 
-    // 2. Create XPTransaction record
-    const transaction = await createXPTransaction(
-      {
-        userId,
-        amount: xpAmount,
-        type: XPTransactionType.CODING_EXERCISE_COMPLETED,
-        eventKey
-      },
-      clientTx
-    )
-
-    // 3. Atomically increment User.xpTotal
     const updatedUser = await incrementUserXp(userId, xpAmount, clientTx)
+    const transaction = await findXPTransactionByEventKey(eventKey, clientTx)
 
     return {
       success: true,
@@ -410,42 +424,123 @@ export const awardCodingExerciseCompletionXP = async (
   }
 
   if (tx) {
-    try {
-      return await executeAtomicAward(tx)
-    } catch (err: any) {
-      if (err.code === 'P2002' || (err.message && err.message.includes('event_key'))) {
-        const fallback = await findXPTransactionByEventKey(eventKey, tx)
-        return {
-          success: true,
-          awarded: false,
-          amount: 0,
-          eventKey,
-          message: 'XP already awarded for this coding exercise completion (concurrent conflict resolved)',
-          data: fallback
-        }
-      }
-      throw err
+    return executeAtomicAward(tx)
+  }
+
+  return prisma.$transaction(async (clientTx) => {
+    return executeAtomicAward(clientTx)
+  })
+}
+
+export interface AwardCodingCleanCodeBonusXpResult {
+  success: boolean
+  awarded: boolean
+  alreadyClaimed: boolean
+  amount: number
+  eventKey: string
+  newXpTotal?: number
+  message: string
+}
+
+/**
+ * Deterministic event key generator for AI Code Mentor Clean Code & Optimal Complexity Bonus XP.
+ * Keyed strictly by `(userId, exerciseId)` (NEVER `submissionId`) to guarantee anti-farming:
+ * at most ONE bonus XP award per learner per exercise.
+ * Format: coding-clean-code-bonus:{userId}:{exerciseId}
+ */
+export function buildCodingCleanCodeBonusEventKey(userId: string, exerciseId: string): string {
+  return `coding-clean-code-bonus:${userId}:${exerciseId}`
+}
+
+/**
+ * Awards fixed Clean Code & Optimal Complexity Bonus XP (+5 EASY, +10 MEDIUM, +15 HARD)
+ * idempotently using `createXPTransactionIfNotExists()` (`ON CONFLICT DO NOTHING`, zero 25P02 risk).
+ */
+export const awardCodingCleanCodeBonusXP = async (
+  {
+    userId,
+    exerciseId,
+    difficulty = 'EASY'
+  }: {
+    userId: string
+    exerciseId: string
+    difficulty?: 'EASY' | 'MEDIUM' | 'HARD' | string
+  },
+  tx?: PrismaTransactionClient
+): Promise<AwardCodingCleanCodeBonusXpResult> => {
+  if (!userId || !isValidUUID(userId)) {
+    return {
+      success: false,
+      awarded: false,
+      alreadyClaimed: false,
+      amount: 0,
+      eventKey: '',
+      message: 'Invalid userId for Clean Code Bonus XP award'
     }
   }
 
-  try {
-    return await prisma.$transaction(async (clientTx) => {
-      return executeAtomicAward(clientTx)
-    })
-  } catch (err: any) {
-    if (err.code === 'P2002' || (err.message && err.message.includes('event_key'))) {
-      const fallback = await findXPTransactionByEventKey(eventKey)
+  if (!exerciseId || !isValidUUID(exerciseId)) {
+    return {
+      success: false,
+      awarded: false,
+      alreadyClaimed: false,
+      amount: 0,
+      eventKey: '',
+      message: 'Invalid exerciseId for Clean Code Bonus XP award'
+    }
+  }
+
+  const eventKey = buildCodingCleanCodeBonusEventKey(userId, exerciseId)
+  const normDiff = (difficulty || 'EASY').toUpperCase()
+  const xpAmount =
+    normDiff === 'HARD'
+      ? CLEAN_CODE_BONUS_XP.HARD
+      : normDiff === 'MEDIUM'
+        ? CLEAN_CODE_BONUS_XP.MEDIUM
+        : CLEAN_CODE_BONUS_XP.EASY
+
+  const executeAtomicAward = async (clientTx: PrismaTransactionClient): Promise<AwardCodingCleanCodeBonusXpResult> => {
+    const inserted = await createXPTransactionIfNotExists(
+      {
+        userId,
+        amount: xpAmount,
+        type: XPTransactionType.CODING_CLEAN_CODE_BONUS,
+        eventKey
+      },
+      clientTx
+    )
+
+    if (!inserted) {
       return {
         success: true,
         awarded: false,
+        alreadyClaimed: true,
         amount: 0,
         eventKey,
-        message: 'XP already awarded for this coding exercise completion (concurrent conflict resolved)',
-        data: fallback
+        message: 'Clean Code Bonus XP already claimed for this exercise'
       }
     }
-    throw err
+
+    const updatedUser = await incrementUserXp(userId, xpAmount, clientTx)
+
+    return {
+      success: true,
+      awarded: true,
+      alreadyClaimed: false,
+      amount: xpAmount,
+      eventKey,
+      newXpTotal: updatedUser.xpTotal,
+      message: `Awarded +${xpAmount} Bonus XP for clean code & optimal complexity (${normDiff})`
+    }
   }
+
+  if (tx) {
+    return executeAtomicAward(tx)
+  }
+
+  return prisma.$transaction(async (clientTx) => {
+    return executeAtomicAward(clientTx)
+  })
 }
 
 export interface AwardDailyStreakXpResult {
@@ -602,6 +697,11 @@ export const getUserXpSummaryService = async (
 
   const xpTotal = user.xpTotal || 0
   const rankDetail = getRankDetailFromXp(xpTotal)
+  const streakState = computeEffectiveStreakState({
+    storedCurrentStreak: user.currentStreak,
+    longestStreak: user.longestStreak,
+    lastActivityAt: user.lastActivityAt
+  })
 
   return {
     success: true,
@@ -616,9 +716,12 @@ export const getUserXpSummaryService = async (
         minXP: rankDetail.rank.minXp,
         maxXP: rankDetail.rank.maxXp
       },
-      currentStreak: user.currentStreak || 0,
-      longestStreak: user.longestStreak || 0,
+      currentStreak: streakState.effectiveCurrentStreak,
+      longestStreak: streakState.longestStreak,
       lastActivityAt: user.lastActivityAt,
+      streakStatus: streakState.status,
+      hasStudiedToday: streakState.hasStudiedToday,
+      isStreakAtRisk: streakState.isAtRisk,
       nextRank: rankDetail.nextRank
         ? {
             name: rankDetail.nextRank.name,

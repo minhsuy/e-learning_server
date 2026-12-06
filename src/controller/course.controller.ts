@@ -4,7 +4,7 @@ import { createCourseService, getCourseDetailPublicService, getListCoursesServic
 
 // course detail
 
-export const getCourseDetailPublicController = asyncHandler(async (req: Request, res: Response): Promise<any> => {
+export const getCourseDetailPublicController = asyncHandler(async (req: Request<{ slug: string }>, res: Response): Promise<any> => {
   const { slug } = req.params
   const result = await getCourseDetailPublicService({ slug, increaseView: true })
 

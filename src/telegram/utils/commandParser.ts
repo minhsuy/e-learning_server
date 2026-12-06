@@ -1,4 +1,5 @@
 import { AnalyticsPeriod, DateRangeOptions } from '~/utils/analyticsDateRange'
+import { escapeTelegramHtml } from './telegramFormatting'
 
 /**
  * TMDEMY — TELEGRAM COMMAND ARGUMENT PARSER (TG-03B)
@@ -80,23 +81,24 @@ const PERIOD_ALIASES: Record<string, AnalyticsPeriod> = {
  * Standard usage guide for invalid date range commands in Vietnamese.
  */
 export function getPeriodUsageGuide(commandName: string = 'revenue'): string {
+  const safeCmd = escapeTelegramHtml(commandName)
   return [
-    `⚠️ *CÚ PHÁP THỜI GIAN KHÔNG HỢP LỆ*`,
+    `⚠️ <b>CÚ PHÁP THỜI GIAN KHÔNG HỢP LỆ</b>`,
     '',
-    `Cách dùng lệnh \`/${commandName}\`:`,
-    `• \`/${commandName}\` (mặc định: tháng này)`,
-    `• \`/${commandName} today\` (hoặc \`hom_nay\`): Hôm nay`,
-    `• \`/${commandName} yesterday\` (hoặc \`hom_qua\`): Hôm qua`,
-    `• \`/${commandName} this_week\` (hoặc \`tuan_nay\`): Tuần này (bắt đầu từ Thứ 2)`,
-    `• \`/${commandName} last_7_days\` (hoặc \`7_ngay\`): 7 ngày qua`,
-    `• \`/${commandName} this_month\` (hoặc \`thang_nay\`): Tháng này`,
-    `• \`/${commandName} last_month\` (hoặc \`thang_truoc\`): Tháng trước`,
-    `• \`/${commandName} all_time\` (hoặc \`toan_thoi_gian\`): Toàn thời gian`,
-    `• \`/${commandName} custom YYYY-MM-DD YYYY-MM-DD\`: Khoảng ngày tùy chỉnh`,
+    `Cách dùng lệnh <code>/${safeCmd}</code>:`,
+    `• <code>/${safeCmd}</code> (mặc định: tháng này)`,
+    `• <code>/${safeCmd} today</code> (hoặc <code>hom_nay</code>): Hôm nay`,
+    `• <code>/${safeCmd} yesterday</code> (hoặc <code>hom_qua</code>): Hôm qua`,
+    `• <code>/${safeCmd} this_week</code> (hoặc <code>tuan_nay</code>): Tuần này (bắt đầu từ Thứ 2)`,
+    `• <code>/${safeCmd} last_7_days</code> (hoặc <code>7_ngay</code>): 7 ngày qua`,
+    `• <code>/${safeCmd} this_month</code> (hoặc <code>thang_nay</code>): Tháng này`,
+    `• <code>/${safeCmd} last_month</code> (hoặc <code>thang_truoc</code>): Tháng trước`,
+    `• <code>/${safeCmd} all_time</code> (hoặc <code>toan_thoi_gian</code>): Toàn thời gian`,
+    `• <code>/${safeCmd} custom YYYY-MM-DD YYYY-MM-DD</code>: Khoảng ngày tùy chỉnh`,
     '',
-    `💡 *Ví dụ:*`,
-    `\`/${commandName} this_week\``,
-    `\`/${commandName} custom 2026-01-01 2026-03-31\``
+    `💡 <b>Ví dụ:</b>`,
+    `<code>/${safeCmd} this_week</code>`,
+    `<code>/${safeCmd} custom 2026-01-01 2026-03-31</code>`
   ].join('\n')
 }
 
@@ -118,10 +120,7 @@ function isValidDateString(dateStr: string): boolean {
  * @param rawArgs Raw argument string following the command (e.g. "today", "custom 2026-01-01 2026-03-31")
  * @param commandName The name of the command for error help rendering
  */
-export function parseDateRangeArgs(
-  rawArgs?: string | null,
-  commandName: string = 'revenue'
-): ParsedDateRangeResult {
+export function parseDateRangeArgs(rawArgs?: string | null, commandName: string = 'revenue'): ParsedDateRangeResult {
   const trimmed = (rawArgs || '').trim()
 
   // Default to this_month if no arguments provided
@@ -138,14 +137,15 @@ export function parseDateRangeArgs(
 
   // Case 1: Custom period with explicit keyword "custom" or "tuy_chinh"
   if (firstToken === 'custom' || firstToken === 'tuy_chinh' || firstToken === 'tuychinh') {
+    const safeCmd = escapeTelegramHtml(commandName)
     if (tokens.length < 3) {
       return {
         isValid: false,
         errorMessage: [
-          `⚠️ *THIẾU KHOẢNG NGÀY TÙY CHỈNH*`,
+          `⚠️ <b>THIẾU KHOẢNG NGÀY TÙY CHỈNH</b>`,
           '',
-          `Cú pháp đúng: \`/${commandName} custom YYYY-MM-DD YYYY-MM-DD\``,
-          `Ví dụ: \`/${commandName} custom 2026-01-01 2026-03-31\``
+          `Cú pháp đúng: <code>/${safeCmd} custom YYYY-MM-DD YYYY-MM-DD</code>`,
+          `Ví dụ: <code>/${safeCmd} custom 2026-01-01 2026-03-31</code>`
         ].join('\n')
       }
     }
@@ -157,10 +157,10 @@ export function parseDateRangeArgs(
       return {
         isValid: false,
         errorMessage: [
-          `⚠️ *ĐỊNH DẠNG NGÀY KHÔNG ĐÚNG*`,
+          `⚠️ <b>ĐỊNH DẠNG NGÀY KHÔNG ĐÚNG</b>`,
           '',
-          `Ngày phải có định dạng \`YYYY-MM-DD\` (ví dụ: \`2026-01-15\`).`,
-          `Cú pháp: \`/${commandName} custom YYYY-MM-DD YYYY-MM-DD\``
+          `Ngày phải có định dạng <code>YYYY-MM-DD</code> (ví dụ: <code>2026-01-15</code>).`,
+          `Cú pháp: <code>/${safeCmd} custom YYYY-MM-DD YYYY-MM-DD</code>`
         ].join('\n')
       }
     }
@@ -169,9 +169,9 @@ export function parseDateRangeArgs(
       return {
         isValid: false,
         errorMessage: [
-          `⚠️ *KHOẢNG NGÀY KHÔNG HỢP LỆ*`,
+          `⚠️ <b>KHOẢNG NGÀY KHÔNG HỢP LỆ</b>`,
           '',
-          `Ngày bắt đầu (\`${startDate}\`) không được lớn hơn ngày kết thúc (\`${endDate}\`).`
+          `Ngày bắt đầu (<code>${escapeTelegramHtml(startDate)}</code>) không được lớn hơn ngày kết thúc (<code>${escapeTelegramHtml(endDate)}</code>).`
         ].join('\n')
       }
     }
@@ -196,9 +196,9 @@ export function parseDateRangeArgs(
       return {
         isValid: false,
         errorMessage: [
-          `⚠️ *KHOẢNG NGÀY KHÔNG HỢP LỆ*`,
+          `⚠️ <b>KHOẢNG NGÀY KHÔNG HỢP LỆ</b>`,
           '',
-          `Ngày bắt đầu (\`${startDate}\`) không được lớn hơn ngày kết thúc (\`${endDate}\`).`
+          `Ngày bắt đầu (<code>${escapeTelegramHtml(startDate)}</code>) không được lớn hơn ngày kết thúc (<code>${escapeTelegramHtml(endDate)}</code>).`
         ].join('\n')
       }
     }
@@ -230,4 +230,3 @@ export function parseDateRangeArgs(
     errorMessage: getPeriodUsageGuide(commandName)
   }
 }
-

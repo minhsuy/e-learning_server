@@ -1,0 +1,53 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  specify custom .env file path with { path: '/custom/path/.env' }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent building .env in docker: https://dotenvx.com/prebuild
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  suppress all logs with { quiet: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔄 add secrets lifecycle management: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🗂️ backup and recover secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ✅ audit secrets and track compliance: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent building .env in docker: https://dotenvx.com/prebuild
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+📡 Authenticated user bb2c1613-b2b9-41c3-a32c-6c12a317f962 connected on socket VzqZA7D1Ofk-GAn8AAAB
+prisma:error 
+Invalid `prisma.order.updateMany()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+PASS 01 two concurrent manual approvals fulfill exactly once
+PASS 02 repeated approval preserves progress and all durable effects
+PASS 03 completed -> pending denied
+PASS 03 completed -> rejected denied
+PASS 04 pending rejection retained, idempotent and cannot reopen
+prisma:error 
+Invalid `prisma.course.update()` invocation:
+
+
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "22003", message: "integer out of range", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+PASS 05 fulfillment failure rolls Order/coupon/enrollment back together
+PASS 06 SePay manual completed denied
+PASS 06 SePay manual rejected denied
+PASS 06 SePay manual pending denied
+{"component":"commission","event":"commission_feature_disabled","orderId":"e24dd8a4-4d76-427f-b713-8ad14f179880","paymentTransactionId":"b1ba33ea-c8dc-406f-bef8-f5f9103a6a52","reason":"FEATURE_DISABLED","durationMs":58}
+PASS 07 isolated authenticated receipt creates actual successful payment history
+Socket VzqZA7D1Ofk-GAn8AAAB (user bb2c1613-b2b9-41c3-a32c-6c12a317f962) joined room 85527ce9-092a-4ec7-a4a6-125e36a1df28
+PASS 08 manual revocation preserves all financial history and historical sold
+Socket VzqZA7D1Ofk-GAn8AAAB (user bb2c1613-b2b9-41c3-a32c-6c12a317f962) joined room de4d4ae0-d0a8-4b7d-9afa-61998be59c15
+PASS 08 sepay revocation preserves all financial history and historical sold
+PASS 09 revoked student denied protected TEXT/video; progress cannot resurrect access
+PASS 10 revoked completed purchases cannot be bought or manually fulfilled again
+PASS 11 free automatic checkout stays completed and revocation retains history
+PASS 12 relational Teacher scoping includes 101 courses, filters before stable pagination
+PASS 13 management filters and read-only DTO privacy validate fail closed
+PASS 14 mapped Teacher course filters uppercase/lowercase, pagination and zero teacher
+User bb2c1613-b2b9-41c3-a32c-6c12a317f962 disconnected (socket VzqZA7D1Ofk-GAn8AAAB)
+PASS 15 exact fixture cleanup restores pre-suite financial snapshot
+STEP081 RESULT 19 passed; 0 failed

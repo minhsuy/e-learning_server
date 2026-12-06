@@ -10,6 +10,7 @@ import {
   certificateCourseIdParamValidator,
   verifyCertificateCodeParamValidator
 } from '~/middlewares/certificate.middleware'
+import { publicCertificateVerifyRateLimiter } from '~/middlewares/publicRateLimit.middleware'
 import { handleValidationErrors } from '~/middlewares/validate'
 import { verifyAccessToken } from '~/middlewares/verifyToken'
 
@@ -40,9 +41,10 @@ certificateRouter.get(
   getCertificateByCourseController
 )
 
-// 4. GET /api/certificates/verify/:code - Public certificate verification (NO JWT)
+// 4. GET /api/certificates/verify/:code - Legacy public certificate verification alias (NO JWT, rate-limited)
 certificateRouter.get(
   '/verify/:code',
+  publicCertificateVerifyRateLimiter,
   verifyCertificateCodeParamValidator,
   handleValidationErrors,
   verifyCertificateController

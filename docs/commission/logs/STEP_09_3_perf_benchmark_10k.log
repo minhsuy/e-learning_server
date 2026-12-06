@@ -1,0 +1,105 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  suppress all logs with { quiet: true }
+=== STEP 09.3 ISOLATED 10,000-EARNING PERFORMANCE BENCHMARK ===
+Database:   tmdemy_step093_perf_b4bd7cc0968b
+PostgreSQL: PostgreSQL 16.11, compiled by Visual C++ build 1944, 64-bit
+Seeded 10000 earnings + 15000 ledger entries across 50 teachers in 2845.0ms
+
+--- EXPLAIN (ANALYZE, BUFFERS): Single-Teacher Wallet Ledger Aggregation ---
+Aggregate  (cost=369.34..369.37 rows=1 width=136) (actual time=1.071..1.071 rows=1 loops=1)
+  Buffers: shared hit=304
+  ->  Bitmap Heap Scan on teacher_ledger_entries  (cost=18.61..365.58 rows=300 width=14) (actual time=0.085..0.977 rows=300 loops=1)
+        Recheck Cond: (teacher_id = 'db692b35-6ff7-4cb9-bc82-a23ebeb2b213'::uuid)
+        Heap Blocks: exact=300
+        Buffers: shared hit=304
+        ->  Bitmap Index Scan on teacher_ledger_entries_teacher_id_created_at_id_idx  (cost=0.00..18.54 rows=300 width=0) (actual time=0.057..0.057 rows=300 loops=1)
+              Index Cond: (teacher_id = 'db692b35-6ff7-4cb9-bc82-a23ebeb2b213'::uuid)
+              Buffers: shared hit=4
+Planning:
+  Buffers: shared hit=136
+Planning Time: 4.288 ms
+Execution Time: 1.119 ms
+
+--- EXPLAIN (ANALYZE, BUFFERS): Platform-Wide Ledger Liability Aggregation ---
+Aggregate  (cost=676.51..676.54 rows=1 width=136) (actual time=4.460..4.461 rows=1 loops=1)
+  Buffers: shared hit=339
+  ->  Seq Scan on teacher_ledger_entries  (cost=0.00..489.00 rows=15000 width=14) (actual time=0.017..1.461 rows=15000 loops=1)
+        Buffers: shared hit=339
+Planning Time: 0.178 ms
+Execution Time: 4.506 ms
+
+--- EXPLAIN (ANALYZE, BUFFERS): Due Pending Earning Candidate Lookup (LIMIT 50) ---
+Limit  (cost=0.69..22.44 rows=50 width=40) (actual time=0.613..0.633 rows=50 loops=1)
+  Buffers: shared hit=229
+  ->  Incremental Sort  (cost=0.69..1199.59 rows=2755 width=40) (actual time=0.612..0.629 rows=50 loops=1)
+        Sort Key: available_at, ((id)::text)
+        Presorted Key: available_at
+        Full-sort Groups: 2  Sort Method: quicksort  Average Memory: 27kB  Peak Memory: 27kB
+        Buffers: shared hit=229
+        ->  Index Scan using teacher_earnings_status_available_at_id_idx on teacher_earnings  (cost=0.29..1075.61 rows=2755 width=40) (actual time=0.533..0.567 rows=51 loops=1)
+              Index Cond: ((status = 'pending'::teacher_earning_statuses) AND (available_at <= '2026-11-20 14:55:28.834'::timestamp without time zone))
+              Filter: (teacher_amount > '0'::numeric)
+              Buffers: shared hit=220
+Planning:
+  Buffers: shared hit=45
+Planning Time: 0.201 ms
+Execution Time: 0.656 ms
+{"component":"commission","event":"release_sweep_started","processedCount":50}
+{"component":"commission","event":"earning_released","earningId":"6a274d8e-37a7-4246-a483-64d761ca9576","teacherId":"211bd681-9494-4848-9d5f-6c55fab40e27","outcome":"RELEASED","durationMs":31,"releaseDelayMs":56200947}
+{"component":"commission","event":"earning_released","earningId":"38255c1b-fd6e-4d88-b3ab-9a1836e3b715","teacherId":"db692b35-6ff7-4cb9-bc82-a23ebeb2b213","outcome":"RELEASED","durationMs":33,"releaseDelayMs":56201939}
+{"component":"commission","event":"earning_released","earningId":"e0d1b194-8238-4abe-9507-5e4e5eec1e25","teacherId":"6439e248-6d54-4beb-8d9d-49af7734502f","outcome":"RELEASED","durationMs":9,"releaseDelayMs":56197968}
+{"component":"commission","event":"earning_released","earningId":"fb2814f3-f719-42b3-b233-8b633bbb1d21","teacherId":"da5e8501-4129-404b-814d-1539148128a7","outcome":"RELEASED","durationMs":9,"releaseDelayMs":56196970}
+{"component":"commission","event":"earning_released","earningId":"1c588f5a-2315-49fb-953a-2c18981e80af","teacherId":"6041343c-556b-4c37-948d-fc4b4ba7140d","outcome":"RELEASED","durationMs":14,"releaseDelayMs":56195977}
+{"component":"commission","event":"earning_released","earningId":"83f9f839-470a-46bc-949b-1b5eb3f2056b","teacherId":"23e1395a-6126-48d0-b4b8-78c1e8ad0e28","outcome":"RELEASED","durationMs":13,"releaseDelayMs":56194980}
+{"component":"commission","event":"earning_released","earningId":"0efd2854-ab91-4ac5-a747-5195d9153104","teacherId":"a5d6cc8a-7388-4ac3-b683-28f7282e3bdb","outcome":"RELEASED","durationMs":9,"releaseDelayMs":56193991}
+{"component":"commission","event":"earning_released","earningId":"fb11b584-193c-4e22-9e59-a5b7066318be","teacherId":"9c63b857-bbb4-46d4-b44e-b842b4454f5d","outcome":"RELEASED","durationMs":9,"releaseDelayMs":56192992}
+{"component":"commission","event":"earning_released","earningId":"3b5a5c6f-0400-4f7a-bff6-ecb75a9dce8c","teacherId":"b0fbd093-4edc-4ee8-b97d-62c3b29c7146","outcome":"RELEASED","durationMs":13,"releaseDelayMs":56192000}
+{"component":"commission","event":"earning_released","earningId":"4c21d2c1-94d7-450e-8802-53282dfb2f2a","teacherId":"655b22b0-87cc-4ab9-ab76-3d85b898c5a6","outcome":"RELEASED","durationMs":13,"releaseDelayMs":56191001}
+{"component":"commission","event":"earning_released","earningId":"d2b85e1c-5160-4fd0-a507-8d35151f7db0","teacherId":"bb181496-4457-4f9f-afef-2e8762eb7738","outcome":"RELEASED","durationMs":86,"releaseDelayMs":56199992}
+{"component":"commission","event":"earning_released","earningId":"5845d1c7-043a-4f95-92da-719e349f2b23","teacherId":"2263d57b-7708-4245-9b60-452e2b3cb053","outcome":"RELEASED","durationMs":87,"releaseDelayMs":56198992}
+{"component":"commission","event":"earning_released","earningId":"66613573-d6d8-4307-a564-0baffd4f6049","teacherId":"f8c06cb7-efa3-443e-8b20-1e5bd7ad17d8","outcome":"RELEASED","durationMs":23,"releaseDelayMs":56190014}
+{"component":"commission","event":"earning_released","earningId":"fbcf994f-98da-4d10-94f6-96851a4010ae","teacherId":"d15edec0-9928-4855-8005-d60ea3c86a50","outcome":"RELEASED","durationMs":12,"releaseDelayMs":56188023}
+{"component":"commission","event":"earning_released","earningId":"a6a1e796-f069-496b-a142-5806662e6062","teacherId":"7a5077d9-db5d-433c-95ed-885b96b0d18e","outcome":"RELEASED","durationMs":22,"releaseDelayMs":56189015}
+{"component":"commission","event":"earning_released","earningId":"b2b5dfc8-f0b2-43cc-971d-52fcad9aad98","teacherId":"60790765-c291-4b95-a58c-a20c7667eaed","outcome":"RELEASED","durationMs":12,"releaseDelayMs":56187023}
+{"component":"commission","event":"earning_released","earningId":"952875b6-4c77-47de-a797-c402541fca9e","teacherId":"1c75a806-5fd9-4d9b-98ec-c9a17d7051ae","outcome":"RELEASED","durationMs":7,"releaseDelayMs":56186035}
+{"component":"commission","event":"earning_released","earningId":"feff02a4-c048-420c-b794-29bfbb849fbc","teacherId":"b6bfed6d-c819-453b-861b-4ecb1d06f2a3","outcome":"RELEASED","durationMs":7,"releaseDelayMs":56183036}
+{"component":"commission","event":"earning_released","earningId":"dfdd84d9-1929-49f6-bfee-9cd9b8434be4","teacherId":"a8b5cfba-5b37-49d4-92fb-37eca9faac69","outcome":"RELEASED","durationMs":8,"releaseDelayMs":56185036}
+{"component":"commission","event":"earning_released","earningId":"870b587c-535d-4cb5-90b2-b173b6d09108","teacherId":"0e74e094-d4cd-4758-bf29-b37e795d7768","outcome":"RELEASED","durationMs":8,"releaseDelayMs":56184036}
+{"component":"commission","event":"earning_released","earningId":"4c5a1dcf-67e3-45f2-96bd-09eb11be26ad","teacherId":"4a1e7c26-f2ad-4912-878a-089d451f2c42","outcome":"RELEASED","durationMs":7,"releaseDelayMs":56182042}
+{"component":"commission","event":"earning_released","earningId":"032c8be2-e63c-46ba-8315-ec2203dcbd62","teacherId":"9693ba9e-3dde-4076-b1d7-6502d70c222e","outcome":"RELEASED","durationMs":6,"releaseDelayMs":56180043}
+{"component":"commission","event":"earning_released","earningId":"2da7a09e-27fb-4fe9-9dcc-ff7e1c3d7cf2","teacherId":"4056dd95-6d62-4126-8e3c-2a5a0b8b929d","outcome":"RELEASED","durationMs":7,"releaseDelayMs":56181043}
+{"component":"commission","event":"earning_released","earningId":"eeb4b332-61b0-473c-9b36-0a50772e8359","teacherId":"cc0b8add-2785-4323-a85b-881b0c2131d6","outcome":"RELEASED","durationMs":7,"releaseDelayMs":56179043}
+{"component":"commission","event":"earning_released","earningId":"71f73969-f2e5-49e1-8854-a4fc5e808619","teacherId":"92dbec9d-74b6-45ae-9b98-a530d0fa00af","outcome":"RELEASED","durationMs":8,"releaseDelayMs":56178049}
+{"component":"commission","event":"earning_released","earningId":"d9240e80-a4c0-45a4-a85c-3eb4858586c2","teacherId":"cb3cf8b6-4dce-4487-a7f1-dd3fb5cadfca","outcome":"RELEASED","durationMs":8,"releaseDelayMs":56177049}
+{"component":"commission","event":"earning_released","earningId":"b18077ea-6522-41da-a61e-b9ad5e679373","teacherId":"bcaee3ca-fcf3-4d20-bd21-953524ca24ba","outcome":"RELEASED","durationMs":9,"releaseDelayMs":56175050}
+{"component":"commission","event":"earning_released","earningId":"f69c0bda-dfab-49b8-916c-8b52ae8de4c7","teacherId":"ffdf9337-4293-4444-8535-bce61a723d46","outcome":"RELEASED","durationMs":11,"releaseDelayMs":56176051}
+{"component":"commission","event":"earning_released","earningId":"853c2781-9950-4b3d-ae65-97ef53d48b20","teacherId":"1e9bec4e-e9a7-42dd-af7b-83bce3e9167b","outcome":"RELEASED","durationMs":10,"releaseDelayMs":56174057}
+{"component":"commission","event":"earning_released","earningId":"93b3dfa5-2a95-4541-84f4-c6800f931638","teacherId":"7c1d84e1-a405-400d-9ef5-42de90f8e39e","outcome":"RELEASED","durationMs":9,"releaseDelayMs":56173058}
+{"component":"commission","event":"earning_released","earningId":"0c39cf0e-19f2-4319-8d5a-612a211ae6d3","teacherId":"ce1a348d-134f-4f79-add5-cab10ace2b72","outcome":"RELEASED","durationMs":12,"releaseDelayMs":56172061}
+{"component":"commission","event":"earning_released","earningId":"a6c84418-aff4-43dd-93da-54cd294bdd06","teacherId":"05930261-5e1e-4579-a89e-6cc14750fac5","outcome":"RELEASED","durationMs":12,"releaseDelayMs":56171063}
+{"component":"commission","event":"earning_released","earningId":"40b09f89-b7bd-4c34-8903-c2612c2500b5","teacherId":"bd4097ec-12d3-4ae6-840d-489a839bc056","outcome":"RELEASED","durationMs":8,"releaseDelayMs":56170067}
+{"component":"commission","event":"earning_released","earningId":"9bd9b8d6-574f-47f6-81ca-f33270690815","teacherId":"4632feed-0cc9-473e-afe2-a276612ad387","outcome":"RELEASED","durationMs":8,"releaseDelayMs":56169067}
+{"component":"commission","event":"earning_released","earningId":"dd2b3e7e-eb0c-4d99-985b-c7574a1bdedf","teacherId":"3ff9f8e5-ed2b-42f6-944b-b7c1e87b04fb","outcome":"RELEASED","durationMs":8,"releaseDelayMs":56168072}
+{"component":"commission","event":"earning_released","earningId":"cae1428c-b0eb-4160-a075-3f65879e968b","teacherId":"cfd12c8e-deb6-4089-b24b-b528289b902b","outcome":"RELEASED","durationMs":7,"releaseDelayMs":56167073}
+{"component":"commission","event":"earning_released","earningId":"69bb8178-278a-4c68-9d57-007a37496116","teacherId":"33626683-0bbf-42b3-a375-0785c41b7ab3","outcome":"RELEASED","durationMs":7,"releaseDelayMs":56165075}
+{"component":"commission","event":"earning_released","earningId":"8d97f36f-86e6-4ea1-8d12-f65ec9c3713a","teacherId":"53ddfca6-35a7-4705-ab53-3e78a7211807","outcome":"RELEASED","durationMs":7,"releaseDelayMs":56166075}
+{"component":"commission","event":"earning_released","earningId":"fe7050ef-d512-4f16-a0f2-b46412c31138","teacherId":"fb0112e9-97ad-4e1c-87f6-20f6d624a41f","outcome":"RELEASED","durationMs":9,"releaseDelayMs":56164079}
+{"component":"commission","event":"earning_released","earningId":"ba489bf5-3c00-40b0-b6c0-b2c8b61a989b","teacherId":"68164add-9dbe-4b07-bf11-869b5fd2c9d2","outcome":"RELEASED","durationMs":12,"releaseDelayMs":56163080}
+{"component":"commission","event":"earning_released","earningId":"03baf4c7-5dfe-4c7a-978f-1727949c38d3","teacherId":"95d3b06c-1b3b-4f83-b37b-bbc3ffd0e914","outcome":"RELEASED","durationMs":11,"releaseDelayMs":56162082}
+{"component":"commission","event":"earning_released","earningId":"0b28629a-7c7c-42da-bc98-0e8e02695423","teacherId":"81e9d44b-b276-4616-8ba2-2718f3831de2","outcome":"RELEASED","durationMs":11,"releaseDelayMs":56161082}
+{"component":"commission","event":"earning_released","earningId":"76ec48cf-0627-44bf-bd52-e2f548dba307","teacherId":"7b05d314-9b2e-4d23-98a8-05c8d48e4508","outcome":"RELEASED","durationMs":8,"releaseDelayMs":56160089}
+{"component":"commission","event":"earning_released","earningId":"8271856b-ad22-410b-ab71-566948e6605c","teacherId":"5e26d4a5-e4be-4002-a56e-4cf7fcca9368","outcome":"RELEASED","durationMs":8,"releaseDelayMs":56159092}
+{"component":"commission","event":"earning_released","earningId":"3317d89e-523f-464d-9425-21b0bac21506","teacherId":"43c9ae08-f825-43b9-8df1-d90c5bed8a67","outcome":"RELEASED","durationMs":8,"releaseDelayMs":56158092}
+{"component":"commission","event":"earning_released","earningId":"0fb6aa37-cad5-4785-bb39-329518792d26","teacherId":"7b911d02-72ee-45ef-b046-83da36a2e594","outcome":"RELEASED","durationMs":8,"releaseDelayMs":56157092}
+{"component":"commission","event":"earning_released","earningId":"6ce2a4b2-fe68-4f0a-bf0e-e2511d3a5241","teacherId":"b5b93d97-511d-4b10-abb9-458c71c85149","outcome":"RELEASED","durationMs":10,"releaseDelayMs":56156097}
+{"component":"commission","event":"earning_released","earningId":"3e80b68d-1e2e-49ba-90fa-53f6536c3f27","teacherId":"f8d054a3-6ddb-4173-8f72-d6871cb71ede","outcome":"RELEASED","durationMs":9,"releaseDelayMs":56154101}
+{"component":"commission","event":"earning_released","earningId":"547b48a9-7a80-41af-8984-eb896fc75016","teacherId":"04343530-be4b-4708-b8eb-f86a4c9275ac","outcome":"RELEASED","durationMs":10,"releaseDelayMs":56153102}
+{"component":"commission","event":"earning_released","earningId":"9b74a4f2-d2ca-4eed-92f4-01db94df5eaa","teacherId":"17aa27ee-a7e8-46a4-8c2e-109d9c77407b","outcome":"RELEASED","durationMs":10,"releaseDelayMs":56155101}
+{"component":"commission","event":"release_sweep_completed","durationMs":182,"processedCount":50,"releasedCount":50,"skippedCount":0,"failedCount":0,"overdueCount":450}
+{"component":"commission","event":"reconciliation_completed","durationMs":4143,"anomalyCount":450,"status":"INCONSISTENT"}
+
+=== MEASURED LOCAL TIMINGS (10,000 Earnings / 15,000+ Ledger Entries / 50 Teachers) ===
+  Single-Teacher Wallet Service:    12.32 ms
+  Platform Liabilities Service:     10.33 ms
+  Batch Release Sweep (50 rows):    181.97 ms
+  Full 10,000-Row Reconciliation:   4143.76 ms
+PERF_BENCHMARK_PASSED=1

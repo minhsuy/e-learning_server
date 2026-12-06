@@ -4,7 +4,7 @@ dotenv.config()
 import { prisma } from '~/config/prisma'
 import { generateAccessToken } from '~/middlewares/generateToken'
 
-const BASE_URL = 'http://localhost:3002'
+const BASE_URL = process.env.TEST_BASE_URL || 'http://localhost:3002'
 
 async function runTestSuite() {
   console.log('===============================================================')
@@ -233,9 +233,11 @@ async function runTestSuite() {
   // -------------------------------------------------------------------------
   console.log('\n--- [BE-F9.11-006] Order Rejection Lifecycle ---')
   {
-    // Find a non-orphan order with an existing course
+    // STEP 08.1: only a pending manual order is eligible for administrative rejection.
     const order = await prisma.order.findFirst({
       where: {
+        status: 'PENDING',
+        OR: [{ paymentMethod: null }, { paymentMethod: 'MANUAL_BANK_TRANSFER' }],
         course: {
           isNot: null
         }

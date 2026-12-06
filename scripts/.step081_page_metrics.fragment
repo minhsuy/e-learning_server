@@ -1,0 +1,13 @@
+  // These are explicitly current-page indicators, not a new revenue analytics API.
+  const monthStats = useMemo(() => {
+    const completed = allOrders.filter(order => order.status.toLowerCase() === 'completed');
+    return { monthTotalOrders: allOrders.length, monthCompletedCount: completed.length,
+      monthPendingCount: allOrders.filter(order => order.status.toLowerCase() === 'pending').length,
+      monthCompletedRevenue: completed.reduce((sum, order) => sum + order.total, 0) };
+  }, [allOrders]);
+  const kpiData = { totalOrders: monthStats.monthTotalOrders, completedOrders: monthStats.monthCompletedCount,
+    pendingOrders: monthStats.monthPendingCount, totalOrderValue: monthStats.monthCompletedRevenue };
+  const totalFiltered = serverPagination.total;
+  const totalPages = Math.max(1, serverPagination.totalPages);
+  const paginatedOrders = allOrders;
+

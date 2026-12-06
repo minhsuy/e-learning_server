@@ -80,6 +80,13 @@ export const CERTIFICATE_VERIFY_SELECT = {
       title: true,
       slug: true,
       image: true,
+      level: true,
+      techniques: true,
+      category: {
+        select: {
+          name: true
+        }
+      },
       author: {
         select: {
           username: true

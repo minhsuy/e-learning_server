@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import {
-  AnalyticsIntentResult,
-  AnalyticsIntentType,
-  AnalyticsPeriod
-} from '~/models/analyticsIntent.model'
+import { AnalyticsIntentResult, AnalyticsIntentType, AnalyticsPeriod } from '~/models/analyticsIntent.model'
 import {
   getCourseAnalyticsService,
   getOrderAnalyticsService,
@@ -11,15 +7,9 @@ import {
   getStudentAnalyticsService,
   getTeacherDashboardSummaryService
 } from './teacherAnalytics.service'
-import {
-  generateGeminiInsightExplanation,
-  GeminiCallOptions
-} from './geminiClient.service'
-import {
-  escapeMarkdown,
-  formatCount,
-  formatVND
-} from '~/telegram/utils/analyticsFormatter'
+import { generateGeminiInsightExplanation, GeminiCallOptions } from './geminiClient.service'
+import { formatCount, formatVND } from '~/telegram/utils/analyticsFormatter'
+import { escapeTelegramHtml } from '~/telegram/utils/telegramFormatting'
 import { getVietnamCalendarDate } from '~/utils/analyticsDateRange'
 import { isValidUUID } from '~/utils/uuid'
 
@@ -37,7 +27,7 @@ import { isValidUUID } from '~/utils/uuid'
  * 5. NO TIMEZONE FOOTER: Responses strictly omit any timezone footers.
  */
 
-export interface AnalyticsInsightOptions extends GeminiCallOptions {}
+export type AnalyticsInsightOptions = GeminiCallOptions
 
 export interface AnalyticsInsightResult {
   success: boolean
@@ -165,10 +155,7 @@ function checkPartialMonthWarning(
 /**
  * Scans text for ungrounded numbers not present in the verified evidence payload.
  */
-function verifyNumericGrounding(
-  text: string,
-  allowedNumbers: number[]
-): boolean {
+function verifyNumericGrounding(text: string, allowedNumbers: number[]): boolean {
   if (!text) return true
 
   // Extract all digit sequences with optional dot/comma separators (e.g. 399.000, 399000, 33%)
@@ -200,9 +187,7 @@ function verifyNumericGrounding(
     // If large number (> 10) and not in allowed set, flag as hallucination
     if (parsed > 10) {
       const matchFound =
-        allowedSet.has(match) ||
-        allowedSet.has(cleaned) ||
-        allowedNumbers.some((n) => Math.abs(n - parsed) < 1)
+        allowedSet.has(match) || allowedSet.has(cleaned) || allowedNumbers.some((n) => Math.abs(n - parsed) < 1)
       if (!matchFound) {
         return false // Ungrounded number detected
       }
@@ -248,7 +233,7 @@ export async function executeAnalyticsInsight(
     const errorMsg = err instanceof Error ? err.message : String(err)
     return {
       success: false,
-      formattedMessage: `Không thể hoàn tất phân tích dữ liệu: ${errorMsg}`,
+      formattedMessage: `Không thể hoàn tất phân tích dữ liệu: ${escapeTelegramHtml(errorMsg)}`,
       error: errorMsg
     }
   }
@@ -312,18 +297,18 @@ async function handleCompareOperation(
     )
 
     const lines = [
-      '📊 *PHÂN TÍCH KINH DOANH — TĂNG TRƯỞNG HỌC VIÊN*',
-      `👨‍🏫 Giảng viên: *${escapeMarkdown(teacherUsername)}*`,
+      '📊 <b>PHÂN TÍCH KINH DOANH — TĂNG TRƯỞNG HỌC VIÊN</b>',
+      `👨‍🏫 Giảng viên: <b>${escapeTelegramHtml(teacherUsername)}</b>`,
       '',
-      '👥 *Số liệu thực tế:*',
-      `• Học viên mới ${currentLabel}: *${formatCount(currStudents)}* người (Tổng lượt ghi danh: ${formatCount(currData.summary.periodEnrollments)})`,
-      `• Học viên mới ${compareLabel}: *${formatCount(prevStudents)}* người (Tổng lượt ghi danh: ${formatCount(prevData.summary.periodEnrollments)})`,
-      `• Chênh lệch: *${calc.absoluteChange >= 0 ? '+' : ''}${formatCount(calc.absoluteChange)}* người (${calc.displayText})`,
-      ...(partialWarning ? ['', `⚠️ _${escapeMarkdown(partialWarning)}_`] : []),
+      '👥 <b>Số liệu thực tế:</b>',
+      `• Học viên mới ${escapeTelegramHtml(currentLabel)}: <b>${formatCount(currStudents)}</b> người (Tổng lượt ghi danh: ${formatCount(currData.summary.periodEnrollments)})`,
+      `• Học viên mới ${escapeTelegramHtml(compareLabel)}: <b>${formatCount(prevStudents)}</b> người (Tổng lượt ghi danh: ${formatCount(prevData.summary.periodEnrollments)})`,
+      `• Chênh lệch: <b>${calc.absoluteChange >= 0 ? '+' : ''}${formatCount(calc.absoluteChange)}</b> người (${escapeTelegramHtml(calc.displayText)})`,
+      ...(partialWarning ? ['', `⚠️ <i>${escapeTelegramHtml(partialWarning)}</i>`] : []),
       '',
-      '🧠 *Nhận xét:*',
-      observation,
-      ...(recommendation ? ['', '💡 *Gợi ý:*', recommendation] : [])
+      '🧠 <b>Nhận xét:</b>',
+      escapeTelegramHtml(observation),
+      ...(recommendation ? ['', '💡 <b>Gợi ý:</b>', escapeTelegramHtml(recommendation)] : [])
     ]
 
     return {
@@ -379,18 +364,18 @@ async function handleCompareOperation(
   )
 
   const lines = [
-    '📊 *PHÂN TÍCH KINH DOANH — SO SÁNH DOANH THU*',
-    `👨‍🏫 Giảng viên: *${escapeMarkdown(teacherUsername)}*`,
+    '📊 <b>PHÂN TÍCH KINH DOANH — SO SÁNH DOANH THU</b>',
+    `👨‍🏫 Giảng viên: <b>${escapeTelegramHtml(teacherUsername)}</b>`,
     '',
-    '💰 *Số liệu thực tế:*',
-    `• Doanh thu ${currentLabel}: *${formatVND(currRevenue)}* (${formatCount(currOrders)} đơn)`,
-    `• Doanh thu ${compareLabel}: *${formatVND(prevRevenue)}* (${formatCount(prevOrders)} đơn)`,
-    `• Chênh lệch: *${calc.absoluteChange >= 0 ? '+' : ''}${formatVND(calc.absoluteChange)}* (${calc.displayText})`,
-    ...(partialWarning ? ['', `⚠️ _${escapeMarkdown(partialWarning)}_`] : []),
+    '💰 <b>Số liệu thực tế:</b>',
+    `• Doanh thu ${escapeTelegramHtml(currentLabel)}: <b>${formatVND(currRevenue)}</b> (${formatCount(currOrders)} đơn)`,
+    `• Doanh thu ${escapeTelegramHtml(compareLabel)}: <b>${formatVND(prevRevenue)}</b> (${formatCount(prevOrders)} đơn)`,
+    `• Chênh lệch: <b>${calc.absoluteChange >= 0 ? '+' : ''}${formatVND(calc.absoluteChange)}</b> (${escapeTelegramHtml(calc.displayText)})`,
+    ...(partialWarning ? ['', `⚠️ <i>${escapeTelegramHtml(partialWarning)}</i>`] : []),
     '',
-    '🧠 *Nhận xét:*',
-    observation,
-    ...(recommendation ? ['', '💡 *Gợi ý:*', recommendation] : [])
+    '🧠 <b>Nhận xét:</b>',
+    escapeTelegramHtml(observation),
+    ...(recommendation ? ['', '💡 <b>Gợi ý:</b>', escapeTelegramHtml(recommendation)] : [])
   ]
 
   return {
@@ -419,8 +404,8 @@ async function handleInsightOperation(
       return {
         success: true,
         formattedMessage: [
-          '📚 *PHÂN TÍCH DANH MỤC KHÓA HỌC*',
-          `👨‍🏫 Giảng viên: *${escapeMarkdown(teacherUsername)}*`,
+          '📚 <b>PHÂN TÍCH DANH MỤC KHÓA HỌC</b>',
+          `👨‍🏫 Giảng viên: <b>${escapeTelegramHtml(teacherUsername)}</b>`,
           '',
           'ℹ️ Hiện tại bạn chưa tạo khóa học nào trên hệ thống TMdemy.',
           'Hãy truy cập cổng giảng viên trên website để tạo khóa học đầu tiên nhé!'
@@ -474,29 +459,29 @@ async function handleInsightOperation(
     )
 
     const lines = [
-      '📚 *PHÂN TÍCH KINH DOANH — HIỆU QUẢ KHÓA HỌC*',
-      `👨‍🏫 Giảng viên: *${escapeMarkdown(teacherUsername)}*`,
+      '📚 <b>PHÂN TÍCH KINH DOANH — HIỆU QUẢ KHÓA HỌC</b>',
+      `👨‍🏫 Giảng viên: <b>${escapeTelegramHtml(teacherUsername)}</b>`,
       '',
-      '📊 *Hiện trạng danh mục:*',
-      `• Tổng số khóa học: *${formatCount(summary.totalCourses)}* khóa (Đã duyệt: ${formatCount(summary.approvedCourses)})`,
-      `• Khóa học đã bán được: *${formatCount(summary.coursesWithSalesCount)}* khóa`,
-      `• Khóa học chưa có doanh thu: *${formatCount(summary.zeroSalesCoursesCount)}* khóa`,
+      '📊 <b>Hiện trạng danh mục:</b>',
+      `• Tổng số khóa học: <b>${formatCount(summary.totalCourses)}</b> khóa (Đã duyệt: ${formatCount(summary.approvedCourses)})`,
+      `• Khóa học đã bán được: <b>${formatCount(summary.coursesWithSalesCount)}</b> khóa`,
+      `• Khóa học chưa có doanh thu: <b>${formatCount(summary.zeroSalesCoursesCount)}</b> khóa`,
       '',
-      '🏆 *Khóa học tiêu biểu:*',
+      '🏆 <b>Khóa học tiêu biểu:</b>',
       `• Doanh thu cao nhất: ${
         bestRev
-          ? `*${escapeMarkdown(bestRev.title)}* (${formatVND(bestRev.totalRevenue)} - ${formatCount(bestRev.completedOrders)} đơn)`
-          : '_Chưa có dữ liệu_'
+          ? `<b>${escapeTelegramHtml(bestRev.title)}</b> (${formatVND(bestRev.totalRevenue)} - ${formatCount(bestRev.completedOrders)} đơn)`
+          : '<i>Chưa có dữ liệu</i>'
       }`,
       `• Bán chạy nhất theo số lượng: ${
         bestVol
-          ? `*${escapeMarkdown(bestVol.title)}* (${formatCount(bestVol.completedOrders)} đơn)`
-          : '_Chưa có dữ liệu_'
+          ? `<b>${escapeTelegramHtml(bestVol.title)}</b> (${formatCount(bestVol.completedOrders)} đơn)`
+          : '<i>Chưa có dữ liệu</i>'
       }`,
       '',
-      '🧠 *Nhận xét:*',
-      observation,
-      ...(recommendation ? ['', '💡 *Gợi ý:*', recommendation] : [])
+      '🧠 <b>Nhận xét:</b>',
+      escapeTelegramHtml(observation),
+      ...(recommendation ? ['', '💡 <b>Gợi ý:</b>', escapeTelegramHtml(recommendation)] : [])
     ]
 
     return {
@@ -546,19 +531,21 @@ async function handleInsightOperation(
   )
 
   const lines = [
-    '📊 *PHÂN TÍCH TỔNG QUAN TÌNH HÌNH KINH DOANH*',
-    `👨‍🏫 Giảng viên: *${escapeMarkdown(teacherUsername)}*`,
+    '📊 <b>PHÂN TÍCH TỔNG QUAN TÌNH HÌNH KINH DOANH</b>',
+    `👨‍🏫 Giảng viên: <b>${escapeTelegramHtml(teacherUsername)}</b>`,
     '',
-    '💰 *Chỉ số hoạt động chính:*',
-    `• Doanh thu tháng này: *${formatVND(month.revenue)}* (${formatCount(month.orders)} đơn)`,
-    `• Học viên mới tháng này: *${formatCount(month.newStudents)}* người`,
-    `• Doanh thu tích lũy: *${formatVND(allTime.totalRevenue)}* (${formatCount(allTime.completedOrders)} đơn)`,
-    `• Tổng số học viên: *${formatCount(allTime.uniqueStudents)}* học viên`,
-    ...(topCourse ? [`• Khóa học chủ lực: *${escapeMarkdown(topCourse.title)}* (${formatVND(topCourse.revenue)})`] : []),
+    '💰 <b>Chỉ số hoạt động chính:</b>',
+    `• Doanh thu tháng này: <b>${formatVND(month.revenue)}</b> (${formatCount(month.orders)} đơn)`,
+    `• Học viên mới tháng này: <b>${formatCount(month.newStudents)}</b> người`,
+    `• Doanh thu tích lũy: <b>${formatVND(allTime.totalRevenue)}</b> (${formatCount(allTime.completedOrders)} đơn)`,
+    `• Tổng số học viên: <b>${formatCount(allTime.uniqueStudents)}</b> học viên`,
+    ...(topCourse
+      ? [`• Khóa học chủ lực: <b>${escapeTelegramHtml(topCourse.title)}</b> (${formatVND(topCourse.revenue)})`]
+      : []),
     '',
-    '🧠 *Nhận xét chuyên sâu:*',
-    observation,
-    ...(recommendation ? ['', '💡 *Gợi ý:*', recommendation] : [])
+    '🧠 <b>Nhận xét chuyên sâu:</b>',
+    escapeTelegramHtml(observation),
+    ...(recommendation ? ['', '💡 <b>Gợi ý:</b>', escapeTelegramHtml(recommendation)] : [])
   ]
 
   return {
@@ -598,13 +585,15 @@ async function handleRecommendationOperation(
     topCourse: topCourse ? { title: topCourse.title, revenue: topCourse.revenue } : null
   }
 
-  const deterministicObservation = courseSummary.zeroSalesCoursesCount > 0
-    ? `Bạn hiện có ${formatCount(courseSummary.zeroSalesCoursesCount)} trên tổng số ${formatCount(courseSummary.totalCourses)} khóa học chưa ghi nhận lượt bán nào.`
-    : `Tất cả ${formatCount(courseSummary.totalCourses)} khóa học của bạn đều đã ghi nhận lượt bán thành công.`
+  const deterministicObservation =
+    courseSummary.zeroSalesCoursesCount > 0
+      ? `Bạn hiện có ${formatCount(courseSummary.zeroSalesCoursesCount)} trên tổng số ${formatCount(courseSummary.totalCourses)} khóa học chưa ghi nhận lượt bán nào.`
+      : `Tất cả ${formatCount(courseSummary.totalCourses)} khóa học của bạn đều đã ghi nhận lượt bán thành công.`
 
-  const deterministicRecommendation = courseSummary.zeroSalesCoursesCount > 0
-    ? 'Bạn có thể xem xét cập nhật lại hình ảnh đại diện, tối ưu tiêu đề bài học và cân nhắc áp dụng chương trình ưu đãi hoặc coupon giảm giá cho các khóa học chưa phát sinh doanh số.'
-    : 'Bạn nên tiếp tục duy trì cập nhật nội dung cho khóa học dẫn đầu và tham khảo mở rộng thêm các chuyên đề bài giảng nâng cao.'
+  const deterministicRecommendation =
+    courseSummary.zeroSalesCoursesCount > 0
+      ? 'Bạn có thể xem xét cập nhật lại hình ảnh đại diện, tối ưu tiêu đề bài học và cân nhắc áp dụng chương trình ưu đãi hoặc coupon giảm giá cho các khóa học chưa phát sinh doanh số.'
+      : 'Bạn nên tiếp tục duy trì cập nhật nội dung cho khóa học dẫn đầu và tham khảo mở rộng thêm các chuyên đề bài giảng nâng cao.'
 
   const allowedNums = [
     courseSummary.totalCourses,
@@ -623,29 +612,30 @@ async function handleRecommendationOperation(
     deterministicRecommendation
   )
 
-  const zeroSalesSection = zeroSales.length > 0
-    ? [
-        '',
-        '📌 *Các khóa học cần thúc đẩy doanh số:*',
-        ...zeroSales.slice(0, 3).map((c) => `• ${escapeMarkdown(c.title)} (Giá bán: ${formatVND(c.price)})`)
-      ]
-    : []
+  const zeroSalesSection =
+    zeroSales.length > 0
+      ? [
+          '',
+          '📌 <b>Các khóa học cần thúc đẩy doanh số:</b>',
+          ...zeroSales.slice(0, 3).map((c) => `• ${escapeTelegramHtml(c.title)} (Giá bán: ${formatVND(c.price)})`)
+        ]
+      : []
 
   const lines = [
-    '💡 *TƯ VẤN & GỢI Ý PHÁT TRIỂN KHOÁ HỌC*',
-    `👨‍🏫 Giảng viên: *${escapeMarkdown(teacherUsername)}*`,
+    '💡 <b>TƯ VẤN &amp; GỢI Ý PHÁT TRIỂN KHOÁ HỌC</b>',
+    `👨‍🏫 Giảng viên: <b>${escapeTelegramHtml(teacherUsername)}</b>`,
     '',
-    '📊 *Hiện trạng tổng quan:*',
-    `• Tổng số khóa học: *${formatCount(courseSummary.totalCourses)}* khóa`,
-    `• Khóa học đã có doanh số: *${formatCount(courseSummary.coursesWithSalesCount)}* khóa`,
-    `• Khóa học chưa có doanh thu: *${formatCount(courseSummary.zeroSalesCoursesCount)}* khóa`,
+    '📊 <b>Hiện trạng tổng quan:</b>',
+    `• Tổng số khóa học: <b>${formatCount(courseSummary.totalCourses)}</b> khóa`,
+    `• Khóa học đã có doanh số: <b>${formatCount(courseSummary.coursesWithSalesCount)}</b> khóa`,
+    `• Khóa học chưa có doanh thu: <b>${formatCount(courseSummary.zeroSalesCoursesCount)}</b> khóa`,
     ...zeroSalesSection,
     '',
-    '🧠 *Đánh giá hiện trạng:*',
-    observation,
+    '🧠 <b>Đánh giá hiện trạng:</b>',
+    escapeTelegramHtml(observation),
     '',
-    '💡 *Đề xuất hành động:*',
-    recommendation || deterministicRecommendation
+    '💡 <b>Đề xuất hành động:</b>',
+    escapeTelegramHtml(recommendation || deterministicRecommendation)
   ]
 
   return {
@@ -713,4 +703,3 @@ async function generateGroundedExplanation(
     }
   }
 }
-

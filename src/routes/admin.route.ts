@@ -19,6 +19,7 @@ import { getUserDetailController } from '~/controller/user.controller'
 import {
   createTeacherValidator,
   getAdminFinancialStatsValidator,
+  getAdminSalesBreakdownValidator,
   getAllUsersValidator,
   getUserDetailValidator,
   updateUserByAdminValidator
@@ -26,7 +27,8 @@ import {
 import {
   getAdminCouponStatsController,
   getAdminDashboardSummaryController,
-  getAdminFinancialStatsController
+  getAdminFinancialStatsController,
+  getAdminSalesBreakdownController
 } from '~/controller/adminStatistic.controller'
 import {
   categoryIdValidator,
@@ -40,6 +42,49 @@ import {
   updateCourseByAdminValidator,
   updateCourseStatusValidator
 } from '~/middlewares/course.middleware'
+import {
+  createAdminCommissionPolicyController,
+  getAdminCommissionActivationController,
+  getAdminCommissionPoliciesController,
+  getAdminEarningDetailController,
+  getAdminEarningsListController,
+  getAdminEarningsReconciliationController,
+  getAdminEarningsStatsController,
+  getAdminTeacherEarningsController,
+  setAdminCommissionActivationController
+} from '~/controller/commissionEarnings.controller'
+import {
+  approveAdminPayoutController,
+  getAdminPayoutDetailController,
+  getAdminPayoutSummaryController,
+  getAdminPayoutsListController,
+  markAdminPayoutPaidController,
+  rejectAdminPayoutController
+} from '~/controller/teacherPayout.controller'
+import {
+  generateAdminLinkTokenController,
+  getAdminTelegramStatusController,
+  unlinkAdminTelegramController
+} from '~/controller/telegramTeacher.controller'
+import { linkTokenRateLimiter } from '~/middlewares/telegramTeacher.middleware'
+import {
+  setCommissionNoStoreHeader,
+  validateAdminApprovePayoutRequest,
+  validateAdminCreatePolicyRequest,
+  validateAdminEarningDetailRequest,
+  validateAdminEarningsListRequest,
+  validateAdminEarningsStatsRequest,
+  validateAdminGetActivationRequest,
+  validateAdminListPoliciesRequest,
+  validateAdminMarkPayoutPaidRequest,
+  validateAdminPayoutDetailRequest,
+  validateAdminPayoutSummaryRequest,
+  validateAdminPayoutsListRequest,
+  validateAdminReconciliationRequest,
+  validateAdminRejectPayoutRequest,
+  validateAdminSetActivationRequest,
+  validateAdminTeacherEarningsRequest
+} from '~/middlewares/commission.middleware'
 import { handleValidationErrors } from '~/middlewares/validate'
 import { isAdmin } from '~/middlewares/verifyRole'
 import { verifyAccessToken } from '~/middlewares/verifyToken'
@@ -204,20 +249,206 @@ adminRouter.get(
   getAdminFinancialStatsController
 )
 
-// GET /api/admin/dashboard/summary
+// GET /api/admin/statistics/sales (STEP 08.2: Course/Teacher Sales Breakdown)
 adminRouter.get(
-  '/dashboard/summary',
+  '/statistics/sales',
   verifyAccessToken,
   isAdmin,
-  getAdminDashboardSummaryController
+  getAdminSalesBreakdownValidator,
+  handleValidationErrors,
+  getAdminSalesBreakdownController
 )
 
+// GET /api/admin/dashboard/summary
+adminRouter.get('/dashboard/summary', verifyAccessToken, isAdmin, getAdminDashboardSummaryController)
+
 // GET /api/admin/coupons/statistics
+adminRouter.get('/coupons/statistics', verifyAccessToken, isAdmin, getAdminCouponStatsController)
+
+// --------- COMMISSION & EARNINGS MANAGEMENT (STEP 09.4) ---------
+// CRITICAL: Static paths MUST be mounted BEFORE parameterized `/earnings/:id`
+
+// GET /api/admin/commissions/policies
 adminRouter.get(
-  '/coupons/statistics',
+  '/commissions/policies',
+  setCommissionNoStoreHeader,
   verifyAccessToken,
   isAdmin,
-  getAdminCouponStatsController
+  validateAdminListPoliciesRequest,
+  getAdminCommissionPoliciesController
+)
+
+// POST /api/admin/commissions/policies (Create-and-Activate only)
+adminRouter.post(
+  '/commissions/policies',
+  setCommissionNoStoreHeader,
+  verifyAccessToken,
+  isAdmin,
+  validateAdminCreatePolicyRequest,
+  createAdminCommissionPolicyController
+)
+
+// GET /api/admin/commissions/activation
+adminRouter.get(
+  '/commissions/activation',
+  setCommissionNoStoreHeader,
+  verifyAccessToken,
+  isAdmin,
+  validateAdminGetActivationRequest,
+  getAdminCommissionActivationController
+)
+
+// POST /api/admin/commissions/activation
+adminRouter.post(
+  '/commissions/activation',
+  setCommissionNoStoreHeader,
+  verifyAccessToken,
+  isAdmin,
+  validateAdminSetActivationRequest,
+  setAdminCommissionActivationController
+)
+
+// GET /api/admin/earnings/statistics
+adminRouter.get(
+  '/earnings/statistics',
+  setCommissionNoStoreHeader,
+  verifyAccessToken,
+  isAdmin,
+  validateAdminEarningsStatsRequest,
+  getAdminEarningsStatsController
+)
+
+// GET /api/admin/earnings/reconciliation (Strictly read-only)
+adminRouter.get(
+  '/earnings/reconciliation',
+  setCommissionNoStoreHeader,
+  verifyAccessToken,
+  isAdmin,
+  validateAdminReconciliationRequest,
+  getAdminEarningsReconciliationController
+)
+
+// GET /api/admin/earnings
+adminRouter.get(
+  '/earnings',
+  setCommissionNoStoreHeader,
+  verifyAccessToken,
+  isAdmin,
+  validateAdminEarningsListRequest,
+  getAdminEarningsListController
+)
+
+// GET /api/admin/earnings/:id
+adminRouter.get(
+  '/earnings/:id',
+  setCommissionNoStoreHeader,
+  verifyAccessToken,
+  isAdmin,
+  validateAdminEarningDetailRequest,
+  getAdminEarningDetailController
+)
+
+// GET /api/admin/teachers/:teacherId/earnings
+adminRouter.get(
+  '/teachers/:teacherId/earnings',
+  setCommissionNoStoreHeader,
+  verifyAccessToken,
+  isAdmin,
+  validateAdminTeacherEarningsRequest,
+  getAdminTeacherEarningsController
+)
+
+// --------- ADMIN PAYOUT MANAGEMENT (STEP 10.2) ---------
+// CRITICAL: `/payouts/summary` MUST be mounted BEFORE `/payouts` and `/payouts/:id`
+
+// 6. GET /api/admin/payouts/summary
+adminRouter.get(
+  '/payouts/summary',
+  setCommissionNoStoreHeader,
+  verifyAccessToken,
+  isAdmin,
+  validateAdminPayoutSummaryRequest,
+  getAdminPayoutSummaryController
+)
+
+// 7. GET /api/admin/payouts
+adminRouter.get(
+  '/payouts',
+  setCommissionNoStoreHeader,
+  verifyAccessToken,
+  isAdmin,
+  validateAdminPayoutsListRequest,
+  getAdminPayoutsListController
+)
+
+// 8. GET /api/admin/payouts/:id
+adminRouter.get(
+  '/payouts/:id',
+  setCommissionNoStoreHeader,
+  verifyAccessToken,
+  isAdmin,
+  validateAdminPayoutDetailRequest,
+  getAdminPayoutDetailController
+)
+
+// 9. POST /api/admin/payouts/:id/approve
+adminRouter.post(
+  '/payouts/:id/approve',
+  setCommissionNoStoreHeader,
+  verifyAccessToken,
+  isAdmin,
+  validateAdminApprovePayoutRequest,
+  approveAdminPayoutController
+)
+
+// 10. POST /api/admin/payouts/:id/reject
+adminRouter.post(
+  '/payouts/:id/reject',
+  setCommissionNoStoreHeader,
+  verifyAccessToken,
+  isAdmin,
+  validateAdminRejectPayoutRequest,
+  rejectAdminPayoutController
+)
+
+// 11. POST /api/admin/payouts/:id/mark-paid
+adminRouter.post(
+  '/payouts/:id/mark-paid',
+  setCommissionNoStoreHeader,
+  verifyAccessToken,
+  isAdmin,
+  validateAdminMarkPayoutPaidRequest,
+  markAdminPayoutPaidController
+)
+
+// --------- ADMIN TELEGRAM LINKING (PAYOUT NOTIFICATIONS) ---------
+
+// POST /api/admin/telegram/link-token (Generate 15-min linking token & deep link)
+adminRouter.post(
+  '/telegram/link-token',
+  setCommissionNoStoreHeader,
+  verifyAccessToken,
+  isAdmin,
+  linkTokenRateLimiter,
+  generateAdminLinkTokenController
+)
+
+// GET /api/admin/telegram/status (Check linking status)
+adminRouter.get(
+  '/telegram/status',
+  setCommissionNoStoreHeader,
+  verifyAccessToken,
+  isAdmin,
+  getAdminTelegramStatusController
+)
+
+// DELETE /api/admin/telegram/unlink (Unlink Telegram account)
+adminRouter.delete(
+  '/telegram/unlink',
+  setCommissionNoStoreHeader,
+  verifyAccessToken,
+  isAdmin,
+  unlinkAdminTelegramController
 )
 
 export default adminRouter

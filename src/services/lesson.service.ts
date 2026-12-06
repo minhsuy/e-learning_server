@@ -1,4 +1,4 @@
-import { AiProcessingStatus, LessonType, Prisma } from '@prisma/client'
+import { AiProcessingStatus, LessonType, Prisma, type Course } from '@prisma/client'
 import slugify from 'slugify'
 import { PrismaTransactionClient } from '~/config/prisma'
 import {
@@ -7,6 +7,7 @@ import {
 } from '~/repositories/enrollment.repository'
 import { findChapterById } from '~/repositories/chapter.repository'
 import { findCourseById } from '~/repositories/course.repository'
+import { findUserPublicById } from '~/repositories/user.repository'
 import {
   addLesson,
   deleteLesson,
@@ -23,6 +24,7 @@ import { isValidUUID, withCompatId } from '~/utils/uuid'
 import { pushNotificationService } from './notification.service'
 import {
   CreateLessonInput,
+  lessonPublicSchema,
   UpdateLessonAiContentInput,
   updateLessonAiContentInputSchema,
   UpdateLessonInput
@@ -97,6 +99,23 @@ function formatSafeLesson(lesson: any, includePrivateFields = false) {
   }
 
   return safeData
+}
+
+// Paid instructional content requires a persisted active actor and entitlement.
+// Never use a JWT role claim as the source of the actor's current privileges.
+async function canStudyCourse(
+  course: Pick<Course, 'id' | 'authorId' | 'status' | 'isDestroyed'>,
+  userId?: string,
+  tx?: PrismaTransactionClient
+): Promise<boolean> {
+  if (!userId || !isValidUUID(userId)) return false
+  const actor = await findUserPublicById(userId, tx)
+  if (!actor || actor.status.toUpperCase() !== 'ACTIVE') return false
+  const persistedRole = actor.role.toUpperCase()
+  if (persistedRole === 'ADMIN' || (persistedRole === 'TEACHER' && course.authorId === actor.id)) return true
+  if (course.isDestroyed || course.status !== 'APPROVED') return false
+  const enrollment = await findEnrollmentByUserAndCourse(userId, course.id, tx)
+  return !!enrollment && ['ACTIVE', 'COMPLETED'].includes(enrollment.status)
 }
 
 // CREATE LESSON
@@ -504,7 +523,7 @@ export const deleteLessonService = async (
 }
 
 // GET LESSONS BY CHAPTER
-export const getLessonsByChapterService = async (chapterId: string, tx?: PrismaTransactionClient) => {
+export const getLessonsByChapterService = async (chapterId: string, tx?: PrismaTransactionClient, userId?: string) => {
   if (!chapterId || (!isValidUUID(chapterId) && !isLegacyObjectId(chapterId))) {
     return { success: false, statusCode: 400, message: 'Invalid chapter ID' }
   }
@@ -515,10 +534,22 @@ export const getLessonsByChapterService = async (chapterId: string, tx?: PrismaT
     return { success: false, statusCode: 404, message: 'No lessons found for this chapter' }
   }
 
+  const access = new Map<string, Promise<boolean>>()
   return {
     success: true,
     message: 'Fetched lessons successfully',
-    data: lessons.map((ls) => formatSafeLesson(ls))
+    data: await Promise.all(lessons.map(async (lesson) => {
+      if (lesson.isDemo) return formatSafeLesson(lesson)
+      if (!access.has(lesson.courseId)) access.set(lesson.courseId, (async () => {
+        const course = await findCourseById(lesson.courseId, tx)
+        return !!course && await canStudyCourse(course, userId, tx)
+      })())
+      if (await access.get(lesson.courseId)) return formatSafeLesson(lesson)
+      // Existing public model strips paid content, AI text and video URLs.
+      // Do not generate playback or expose the provider video ID on this path.
+      const publicLesson = lessonPublicSchema.omit({ bunnyVideoId: true }).parse(lesson)
+      return withCompatId({ ...publicLesson, chapter: lesson.chapterId, course: lesson.courseId, author: lesson.authorId, playback: null })
+    }))
   }
 }
 
@@ -721,8 +752,10 @@ export const getLessonAiContentService = async (
   }
 
   const isAiService = role === 'AI_SERVICE' || role?.toUpperCase() === 'AI_SERVICE'
-  const isAdmin = role === UserRole.ADMIN || role?.toUpperCase() === 'ADMIN'
-  const isTeacherOwner = (role === UserRole.TEACHER || role?.toUpperCase() === 'TEACHER') && course.authorId === userId
+  const actor = userId && isValidUUID(userId) ? await findUserPublicById(userId, tx) : null
+  const activeActor = actor?.status.toUpperCase() === 'ACTIVE'
+  const isAdmin = activeActor && actor?.role.toUpperCase() === 'ADMIN'
+  const isTeacherOwner = activeActor && actor?.role.toUpperCase() === 'TEACHER' && course.authorId === actor.id
   const canViewOperationalDetails = isAiService || isAdmin || isTeacherOwner
 
   let isAllowed = false
@@ -731,11 +764,8 @@ export const getLessonAiContentService = async (
     isAllowed = true
   } else if (lesson.isDemo) {
     isAllowed = true
-  } else if (userId) {
-    const enrollment = await findEnrollmentByUserAndCourse(userId, lesson.courseId, tx)
-    if (enrollment && enrollment.status === 'ACTIVE') {
-      isAllowed = true
-    }
+  } else if (await canStudyCourse(course, userId, tx)) {
+    isAllowed = true
   }
 
   if (!isAllowed) {
@@ -824,17 +854,7 @@ export const getLessonByIdService = async (
     return { success: false, statusCode: 404, message: 'Course not found' }
   }
 
-  const isTeacherOwner = (role === UserRole.TEACHER || role?.toUpperCase() === 'TEACHER') && course.authorId === userId
-  const isAdmin = role === UserRole.ADMIN || role?.toUpperCase() === 'ADMIN'
-
-  let canAccessFull = lesson.isDemo || isAdmin || isTeacherOwner
-
-  if (!canAccessFull && userId) {
-    const enrollment = await findEnrollmentByUserAndCourse(userId, lesson.courseId, tx)
-    if (enrollment && enrollment.status === 'ACTIVE') {
-      canAccessFull = true
-    }
-  }
+  const canAccessFull = lesson.isDemo || await canStudyCourse(course, userId, tx)
 
   if (!canAccessFull) {
     if (!userId) {

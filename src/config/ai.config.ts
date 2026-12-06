@@ -29,7 +29,7 @@ export interface AiServiceConfig {
  * When `requireApiKey` is true, throws an error if `AI_SERVICE_API_KEY` is missing or empty.
  */
 export function getAiServiceConfig(requireApiKey = true): AiServiceConfig {
-  const rawUrl = process.env.AI_SERVICE_URL?.trim() || 'http://127.0.0.1:8000'
+  const rawUrl = process.env.AI_SERVICE_URL?.trim() || 'http://127.0.0.1:8001'
 
   // Validate URL format and protocol
   let serviceUrl: string

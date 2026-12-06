@@ -63,7 +63,8 @@ export enum ENotificationType {
   COURSE = 'course',
   LESSON = 'lesson',
   COMMENT_REPLY = 'comment_reply',
-  QUIZ = 'quiz'
+  QUIZ = 'quiz',
+  STUDY_REMINDER = 'study_reminder'
 }
 
 export enum QuestionType {
@@ -75,4 +76,24 @@ export enum EMessageType {
   TEXT = 'text',
   IMAGE = 'image',
   FILE = 'file'
+}
+
+export enum EPaymentMethod {
+  FREE = 'free',
+  SEPAY_BANK_TRANSFER = 'sepay_bank_transfer',
+  MANUAL_BANK_TRANSFER = 'manual_bank_transfer'
+}
+
+export enum EPaymentTransactionStatus {
+  RECEIVED = 'received',
+  SUCCESS = 'success',
+  PENDING_MANUAL_REVIEW = 'pending_manual_review',
+  IGNORED = 'ignored'
+}
+
+export enum EPaymentWebhookStatus {
+  RECEIVED = 'received',
+  PROCESSING = 'processing',
+  PROCESSED = 'processed',
+  FAILED = 'failed'
 }

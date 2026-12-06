@@ -1,0 +1,193 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🔑 add access controls to secrets: https://dotenvx.com/ops
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 📡 add observability to secrets: https://dotenvx.com/ops
+
+=== STEP 09.3 LEDGER, WALLET, RELEASE WORKER & RECONCILIATION SUITE (DB: tmdemy_step093_test_c6c9048cc44b) ===
+
+--- GROUP A: Wallet Aggregation ---
+{"component":"commission","event":"commission_recognized","orderId":"ec854930-5917-4354-9982-21b49d632f29","paymentTransactionId":"2a0ce32c-c7de-4982-8b43-b3e3dcf8f347","earningId":"3bd469d6-1495-48b8-8848-af0b86f12943","policyVersion":1,"outcome":"PENDING","durationMs":45}
+{"component":"commission","event":"commission_recognized","orderId":"69430ff7-863c-4e4f-a990-f0dc074af9bf","paymentTransactionId":"43a760c0-92e1-4024-b328-b9548858289e","earningId":"93e30e1e-93ec-4056-9afb-a5cee37606b4","policyVersion":1,"outcome":"PENDING","durationMs":25}
+{"component":"commission","event":"commission_recognized","orderId":"68ff7c65-c792-4260-b602-0611c59d6fa7","paymentTransactionId":"7833bb42-6a8d-4a89-9362-d5ed23d262db","earningId":"b47f2ce1-b2fc-4a1c-8a8a-ba96238700e0","policyVersion":1,"outcome":"AVAILABLE","durationMs":20}
+{"component":"commission","event":"commission_recognized","orderId":"18df007a-062a-4d7c-a2b2-cfb53fd7ba3e","paymentTransactionId":"d4e1c158-6c7a-485e-b0cb-b2ec1671a855","earningId":"90be333f-5e6b-4dac-9739-73534a2dd8a9","policyVersion":1,"outcome":"PENDING","durationMs":23}
+PASS [WALLET] A1. Zero-earnings teacher, missing teacher, inactive teacher, single/multiple pending, immediate 0d, zero-share, multi-teacher isolation, read-only & large BigInt precision
+
+--- GROUP B: Ledger Query ---
+PASS [LEDGER] B1. Teacher/Earning filtering, entryType, date range, deterministic pagination with identical timestamps, invalid inputs, ownership isolation, read-only
+
+--- GROUP C: Release Eligibility ---
+{"component":"commission","event":"commission_recognized","orderId":"f5191b9b-2ac7-4fb8-856e-b492e0913a89","paymentTransactionId":"96035db6-2819-4829-8b44-00e34063adfc","earningId":"f01a8b91-a747-4a04-8505-59ed3b791e4f","policyVersion":1,"outcome":"PENDING","durationMs":22}
+{"component":"commission","event":"earning_not_due","earningId":"f01a8b91-a747-4a04-8505-59ed3b791e4f","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"NOT_DUE","durationMs":3}
+{"component":"commission","event":"commission_recognized","orderId":"32b7416f-eb71-47a8-a01d-0db144f71b2a","paymentTransactionId":"d37568b9-8363-490c-b40e-3a09d2885762","earningId":"0358d2e3-cfd1-4130-b20a-cb6864ef5d9a","policyVersion":1,"outcome":"AVAILABLE","durationMs":21}
+{"component":"commission","event":"earning_released","earningId":"8c063355-04a3-4d0b-98b5-0d186a3c7580","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"RELEASED","durationMs":7,"releaseDelayMs":2007}
+{"component":"commission","event":"earning_already_released","earningId":"8c063355-04a3-4d0b-98b5-0d186a3c7580","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"ALREADY_RELEASED","durationMs":3}
+{"component":"commission","event":"commission_recognized","orderId":"a05db164-4d4a-42bb-bd20-9a5440248ef2","paymentTransactionId":"8fc5404f-5c6d-48eb-8839-81361656c30b","earningId":"b7489638-d966-43a7-b2be-9518eef62c68","policyVersion":2,"outcome":"AVAILABLE","durationMs":22}
+{"component":"commission","event":"earning_released","earningId":"0571c87e-ee21-4aab-892c-e66d3d3225dd","teacherId":"d4b8f653-0789-43aa-bacc-a284c0998bcc","outcome":"RELEASED","durationMs":6,"releaseDelayMs":2419200013}
+PASS [ELIGIBILITY] C1. Before/at/after availableAt, 7d & 30d holding, immediate 0d, zero-share, missing, already released, disabled commission, policy changed, inactive teacher
+
+--- GROUP D: Atomic Release & Rollback ---
+prisma:error transaction failed to commit
+{"component":"commission","event":"earning_released","earningId":"44c45ccf-7866-45c5-bbef-4e6f3aab94d1","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"RELEASED","durationMs":6,"releaseDelayMs":432000030}
+{"component":"commission","event":"earning_already_released","earningId":"44c45ccf-7866-45c5-bbef-4e6f3aab94d1","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"ALREADY_RELEASED","durationMs":3}
+PASS [RELEASE] D1. Fault before update, after update before ledger, during ledger, deferred trigger rejection -> full rollback; clean retry succeeds with exact ledger & idempotency key
+
+--- GROUP E: Real Multi-Connection Release Concurrency ---
+{"component":"commission","event":"earning_released","earningId":"d346576e-4771-4065-aa7f-bfe40a67ee21","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"RELEASED","durationMs":9,"releaseDelayMs":432000046}
+{"component":"commission","event":"earning_already_released","earningId":"d346576e-4771-4065-aa7f-bfe40a67ee21","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"ALREADY_RELEASED","durationMs":56}
+{"component":"commission","event":"earning_already_released","earningId":"d346576e-4771-4065-aa7f-bfe40a67ee21","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"ALREADY_RELEASED","durationMs":82}
+{"component":"commission","event":"earning_already_released","earningId":"d346576e-4771-4065-aa7f-bfe40a67ee21","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"ALREADY_RELEASED","durationMs":98}
+PASS [CONCURRENCY] E1. 6 concurrent release calls for SAME earning across separate PrismaClients -> exactly 1 RELEASED, 5 ALREADY_RELEASED, 1 ledger row, wallet snapshot consistent
+{"component":"commission","event":"release_sweep_started","processedCount":6}
+{"component":"commission","event":"release_sweep_started","processedCount":6}
+{"component":"commission","event":"earning_released","earningId":"4bd8064d-2ef2-44e4-99a1-6208f7d60c48","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"RELEASED","durationMs":8,"releaseDelayMs":345600058}
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to read/write dependencies among transactions`
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to read/write dependencies among transactions`
+{"component":"commission","event":"earning_already_released","earningId":"4bd8064d-2ef2-44e4-99a1-6208f7d60c48","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"ALREADY_RELEASED","durationMs":12}
+{"component":"commission","event":"earning_already_released","earningId":"4bd8064d-2ef2-44e4-99a1-6208f7d60c48","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"ALREADY_RELEASED","durationMs":15}
+{"component":"commission","event":"earning_released","earningId":"7f5302eb-d2b8-4738-a3e1-44a4833e26f7","teacherId":"bc00576f-86dd-4dc4-8ad9-d2c7f6a5201b","outcome":"RELEASED","durationMs":6,"releaseDelayMs":345598072}
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+prisma:error 
+Invalid `prisma.teacherLedgerEntry.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+{"component":"commission","event":"earning_released","earningId":"35247ba8-3ad3-4363-be49-30b1f2799f58","teacherId":"bc00576f-86dd-4dc4-8ad9-d2c7f6a5201b","outcome":"RELEASED","durationMs":6,"releaseDelayMs":345597078}
+{"component":"commission","event":"earning_already_released","earningId":"7f5302eb-d2b8-4738-a3e1-44a4833e26f7","teacherId":"bc00576f-86dd-4dc4-8ad9-d2c7f6a5201b","outcome":"ALREADY_RELEASED","durationMs":10}
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to read/write dependencies among transactions`
+{"component":"commission","event":"earning_already_released","earningId":"35247ba8-3ad3-4363-be49-30b1f2799f58","teacherId":"bc00576f-86dd-4dc4-8ad9-d2c7f6a5201b","outcome":"ALREADY_RELEASED","durationMs":5}
+{"component":"commission","event":"earning_released","earningId":"bb00648a-e5f1-419a-a72a-e3263f7cdd28","teacherId":"f483593e-68d3-4903-a666-76d339413dbc","outcome":"RELEASED","durationMs":7,"releaseDelayMs":259200468}
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to read/write dependencies among transactions`
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+{"component":"commission","event":"earning_already_released","earningId":"bb00648a-e5f1-419a-a72a-e3263f7cdd28","teacherId":"f483593e-68d3-4903-a666-76d339413dbc","outcome":"ALREADY_RELEASED","durationMs":7}
+{"component":"commission","event":"earning_released","earningId":"1d9194b1-a732-44c0-960a-142e2c947359","teacherId":"f483593e-68d3-4903-a666-76d339413dbc","outcome":"RELEASED","durationMs":7,"releaseDelayMs":259200468}
+prisma:error 
+Invalid `prisma.teacherLedgerEntry.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+{"component":"commission","event":"earning_already_released","earningId":"1d9194b1-a732-44c0-960a-142e2c947359","teacherId":"f483593e-68d3-4903-a666-76d339413dbc","outcome":"ALREADY_RELEASED","durationMs":4}
+{"component":"commission","event":"earning_released","earningId":"460a3cdc-8b80-4804-aaf1-83be495969f6","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"RELEASED","durationMs":46,"releaseDelayMs":345599099}
+{"component":"commission","event":"release_sweep_completed","durationMs":49,"processedCount":6,"releasedCount":5,"skippedCount":1,"failedCount":0,"overdueCount":0}
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+{"component":"commission","event":"earning_already_released","earningId":"460a3cdc-8b80-4804-aaf1-83be495969f6","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"ALREADY_RELEASED","durationMs":51}
+{"component":"commission","event":"release_sweep_completed","durationMs":54,"processedCount":6,"releasedCount":0,"skippedCount":6,"failedCount":0,"overdueCount":0}
+PASS [CONCURRENCY] E2. Independent earnings (same teacher & different teachers) + 2 concurrent worker instances racing explicit release -> exact 1 release per earning, 0 deadlocks
+
+--- GROUP F: Release Worker Lifecycle ---
+{"component":"commission","event":"release_sweep_started","processedCount":3}
+{"component":"commission","event":"earning_released","earningId":"30ce11bd-390d-4483-8b22-1263d223b826","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"RELEASED","durationMs":7,"releaseDelayMs":691140076}
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to read/write dependencies among transactions`
+{"component":"commission","event":"earning_released","earningId":"eda16f22-4937-4b0d-b2c1-231513f2d7f3","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"RELEASED","durationMs":12,"releaseDelayMs":691080085}
+{"component":"commission","event":"release_sweep_completed","durationMs":18,"processedCount":3,"releasedCount":2,"skippedCount":0,"failedCount":1,"overdueCount":3}
+{"component":"commission","event":"release_sweep_started","processedCount":2}
+{"component":"commission","event":"earning_released","earningId":"e2e63bbc-b24d-4a73-97ef-348714383d00","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"RELEASED","durationMs":6,"releaseDelayMs":691020094}
+prisma:error 
+Invalid `prisma.teacherLedgerEntry.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+{"component":"commission","event":"earning_released","earningId":"81fffb49-25e8-4bf6-9ebd-adcb897555fc","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"RELEASED","durationMs":13,"releaseDelayMs":690960101}
+{"component":"commission","event":"release_sweep_completed","durationMs":15,"processedCount":2,"releasedCount":2,"skippedCount":0,"failedCount":0,"overdueCount":1}
+{"component":"commission","event":"release_worker_started"}
+{"component":"commission","event":"release_sweep_started","processedCount":1}
+{"component":"commission","event":"earning_released","earningId":"77868dbc-2d5b-4d8d-b109-b2a58fb1836f","teacherId":"72d08497-fc12-495a-9106-6e190f494e4b","outcome":"RELEASED","durationMs":6,"releaseDelayMs":691200118}
+{"component":"commission","event":"release_sweep_completed","durationMs":8,"processedCount":1,"releasedCount":1,"skippedCount":0,"failedCount":0,"overdueCount":0}
+{"component":"commission","event":"release_worker_stopped"}
+PASS [WORKER] F1. Batch enforcement, deterministic ordering, backlog draining, poison earning cooldown isolation, restart recovery, non-overlapping sweeps, disabled worker, graceful shutdown
+
+--- GROUP G & H: Historical Reconciliation & Preservation ---
+{"component":"commission","event":"reconciliation_completed","durationMs":39,"anomalyCount":0,"status":"CONSISTENT"}
+{"component":"commission","event":"reconciliation_completed","durationMs":13,"anomalyCount":0,"status":"INCOMPLETE"}
+{"component":"commission","event":"reconciliation_completed","durationMs":17,"anomalyCount":2,"status":"INCONSISTENT"}
+PASS [RECONCILIATION] G1. Consistent dataset, confirmed missing earning, insufficient historical seller evidence, truncated scan -> INCOMPLETE (never false CONSISTENT), read-only & concurrent release
+{"component":"commission","event":"commission_recognized","orderId":"20254967-42e4-4d04-80a0-a04b267eb71d","paymentTransactionId":"a4a8319b-a882-408a-be1b-e32d8a2b1596","earningId":"0549d1b7-92c9-455d-8828-ecdee90fdfcd","policyVersion":3,"outcome":"PENDING","durationMs":61}
+PASS [HISTORICAL] H1. Course rename, ownership transfer, course deletion SetNull, policy replacement, deactivation, and duplicate webhook preserve immutable snapshots & wallet balances
+
+--- GROUP I: STEP 09.2 Targeted Safety Follow-Up (Section 6) ---
+{"component":"commission","event":"commission_feature_disabled","orderId":"9a10dd5a-878c-44b5-9afe-0f5064e2771f","paymentTransactionId":"8c1e54d6-542f-479d-9996-4d951b841276","reason":"FEATURE_DISABLED","durationMs":22}
+PASS [SAFETY092] S1. Durable retry after deactivation: attempt 1 rolls back on missing policy; after deactivation, retry commits at retry-time clock_timestamp() as FEATURE_DISABLED (0 earning) — documented business policy behavior
+{"component":"commission","event":"commission_recognized","orderId":"01ccc20e-557e-4b4d-82a4-56010f6ba6dd","paymentTransactionId":"9b0bebb6-95d3-40f1-be3d-ef835e9c8873","earningId":"b73271f4-7277-440d-a212-32f844bdf497","policyVersion":5,"outcome":"PENDING","durationMs":25}
+PASS [SAFETY092] S2. Durable retry after policy replacement (70/30 -> 80/20): rolled-back attempt 1 retried after policy swap applies new policy at commit clock_timestamp()
+{"component":"commission","event":"commission_recognized","orderId":"85d47250-d467-44e4-9965-3f2f580ac06b","paymentTransactionId":"12123f2d-95c5-4e8a-9629-682753a956d0","earningId":"8b28255c-0aa8-46fa-a5f7-18e02b7ed236","policyVersion":5,"outcome":"PENDING","durationMs":25}
+PASS [SAFETY092] S3. First activation (re-activation) between failed settlement and durable retry recognizes earning under active policy
+PASS [SAFETY092] S4. Durable retry after Order expiration routes cleanly to PENDING_MANUAL_REVIEW (ORDER_EXPIRED) with zero auto-enrollment/commission and preserved payment evidence
+{"component":"commission","event":"commission_recognized","orderId":"48fceee4-aa3c-480a-881f-e764cc580b01","paymentTransactionId":"31bfcecd-5cfe-4848-8e33-aefea8cd31c6","earningId":"05f6f5ba-fe14-472c-99eb-ac2166fc2205","policyVersion":5,"outcome":"PENDING","durationMs":22}
+{"component":"commission","event":"commission_recognized","orderId":"67742475-47c1-4bcc-ac29-0411f242aa2d","paymentTransactionId":"8354cd3d-96b5-49f3-9ab5-ee4140be719f","earningId":"fe654655-ede6-4d6a-a53e-a8340e928ba3","policyVersion":6,"outcome":"PENDING","durationMs":21}
+PASS [SAFETY092] S5–S8. Notification rollback atomicity, duplicate earning validation, all config writers bump config_version, and test hooks ignored when NODE_ENV !== test
+
+--- SECTION 28: Financial Acceptance Dataset (Stages 1–6) ---
+{"component":"commission","event":"commission_recognized","orderId":"2080e65c-eb49-48ff-90ac-92eec99ad68a","paymentTransactionId":"ceb5b381-d494-4507-a724-87047a92ba6e","earningId":"1f492e78-9915-4e35-b894-dbd87cc4bbed","policyVersion":6,"outcome":"PENDING","durationMs":22}
+{"component":"commission","event":"commission_recognized","orderId":"d4cc193a-54c4-4379-ad1a-9a1e2711c3d9","paymentTransactionId":"90d2e140-10b6-48bc-aaea-0677a7b2bb03","earningId":"1916a3a4-b3e4-4a9c-ad3f-89cd03f26f5b","policyVersion":6,"outcome":"PENDING","durationMs":20}
+{"component":"commission","event":"commission_recognized","orderId":"cf74769a-6d45-49ca-b66a-5865b7e70c2c","paymentTransactionId":"40265eb2-5e48-4f1f-86a9-ce9cb4ba57fa","earningId":"e178d7a4-bad1-464d-b027-b6106aed1d52","policyVersion":6,"outcome":"AVAILABLE","durationMs":19}
+{"component":"commission","event":"commission_recognized","orderId":"dbf7a414-0fa4-4d3c-82ba-15c8fb024499","paymentTransactionId":"66304d8e-0f47-4912-a099-a72bcbf403ce","earningId":"9989d89b-6b30-4d96-8fcd-ea6ad5546707","policyVersion":7,"outcome":"AVAILABLE","durationMs":21}
+{"component":"commission","event":"earning_not_due","earningId":"1f492e78-9915-4e35-b894-dbd87cc4bbed","teacherId":"9c3b74da-b2e4-4661-acd1-36e095523d25","outcome":"NOT_DUE","durationMs":4}
+{"component":"commission","event":"earning_not_due","earningId":"1916a3a4-b3e4-4a9c-ad3f-89cd03f26f5b","teacherId":"9c3b74da-b2e4-4661-acd1-36e095523d25","outcome":"NOT_DUE","durationMs":4}
+{"component":"commission","event":"commission_recognized","orderId":"a8110227-7024-45f4-9db4-8c53174f95fc","paymentTransactionId":"85e07a1d-f89c-42fa-b91f-02cb1bf0e369","earningId":"5d53cf37-cdc1-407b-ad49-105e5825e7fa","policyVersion":7,"outcome":"AVAILABLE","durationMs":32}
+{"component":"commission","event":"commission_recognized","orderId":"486d95a1-fdb5-4d4b-ac46-1f3e2c374fd9","paymentTransactionId":"767d927c-0c24-4875-a5d3-b607dfff59df","earningId":"ddee6898-993e-4288-ba2a-68af470d5635","policyVersion":8,"outcome":"AVAILABLE","durationMs":22}
+{"component":"commission","event":"earning_not_due","earningId":"228912fe-f943-4c93-9618-bb774b030fc5","teacherId":"65856635-7266-4329-ace0-e97e8d64f5a8","outcome":"NOT_DUE","durationMs":3}
+{"component":"commission","event":"earning_not_due","earningId":"e8972efd-3b3e-492c-9e39-563f8bc89578","teacherId":"65856635-7266-4329-ace0-e97e8d64f5a8","outcome":"NOT_DUE","durationMs":3}
+{"component":"commission","event":"earning_released","earningId":"228912fe-f943-4c93-9618-bb774b030fc5","teacherId":"65856635-7266-4329-ace0-e97e8d64f5a8","outcome":"RELEASED","durationMs":5,"releaseDelayMs":7200133}
+{"component":"commission","event":"earning_released","earningId":"e8972efd-3b3e-492c-9e39-563f8bc89578","teacherId":"65856635-7266-4329-ace0-e97e8d64f5a8","outcome":"RELEASED","durationMs":6,"releaseDelayMs":363}
+{"component":"commission","event":"earning_already_released","earningId":"228912fe-f943-4c93-9618-bb774b030fc5","teacherId":"65856635-7266-4329-ace0-e97e8d64f5a8","outcome":"ALREADY_RELEASED","durationMs":3}
+{"component":"commission","event":"earning_already_released","earningId":"e8972efd-3b3e-492c-9e39-563f8bc89578","teacherId":"65856635-7266-4329-ace0-e97e8d64f5a8","outcome":"ALREADY_RELEASED","durationMs":3}
+{"component":"commission","event":"reconciliation_completed","durationMs":23,"anomalyCount":0,"status":"CONSISTENT"}
+PASS [ACCEPTANCE] FA-09.3. Full 6-stage lifecycle (Orders A, B, C, D): exact conservation, Stage 1-5 transitions, Stage 6 reconciliation (0 drift, 0 anomalies) & sales analytics preserved
+
+====================================================================
+STEP 09.3 LEDGER, WALLET, RELEASE WORKER & RECONCILIATION SUMMARY
+  Group A (Wallet):           1
+  Group B (Ledger Query):     1
+  Group C (Eligibility):      1
+  Group D (Atomic Release):   1
+  Group E (Concurrency):      2
+  Group F (Worker Lifecycle): 1
+  Group G (Reconciliation):   1
+  Group H (Historical):       1
+  Section 28 (Acceptance):    1
+  STEP 09.3 CORE PASSED:      10
+  Group I (09.2 Safety):      5  (reported separately)
+  TOTAL PASSED:               15
+  TOTAL FAILED:               0
+====================================================================

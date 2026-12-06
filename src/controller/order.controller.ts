@@ -3,6 +3,7 @@ import { Request, Response } from 'express'
 import {
   createOrderService,
   getMyOrdersService,
+  getOrderByIdService,
   getOrdersService,
   updateOrderStatusService
 } from '~/services/order.service'
@@ -32,7 +33,24 @@ export const getMyOrdersController = asyncHandler(async (req: Request, res: Resp
     status: status as string
   })
 
-  return res.status(200).json(result)
+  return res.status(result.statusCode || 200).json(result)
+})
+
+// get order by ID (Admin, Teacher if course author, User if order owner)
+export const getOrderByIdController = asyncHandler(async (req: Request, res: Response): Promise<any> => {
+  res.setHeader('Cache-Control', 'no-store')
+  const id = (Array.isArray(req.params.id) ? req.params.id[0] : req.params.id) || ''
+  const user = req.user as { userId?: string; id?: string; role?: string } | undefined
+  const userId = user?.userId || user?.id || ''
+  const role = user?.role || ''
+
+  const result = await getOrderByIdService({
+    orderId: id,
+    userId,
+    role
+  })
+
+  return res.status(result.statusCode || 200).json(result)
 })
 
 // update order (teacher or admin)
@@ -55,7 +73,20 @@ export const updateOrderStatusController = asyncHandler(async (req: Request, res
 
 // get orders by admin or teacher
 export const getOrdersController = asyncHandler(async (req: Request, res: Response): Promise<any> => {
-  const { page, limit, search, status, sortBy } = req.query
+  const {
+    page,
+    limit,
+    search,
+    status,
+    sortBy,
+    sortOrder,
+    paymentMethod,
+    courseId,
+    createdFrom,
+    createdTo,
+    paidFrom,
+    paidTo
+  } = req.query
 
   const user = req.user as { userId?: string; id?: string; role?: string } | undefined
   const userId = user?.userId || user?.id || ''
@@ -67,9 +98,16 @@ export const getOrdersController = asyncHandler(async (req: Request, res: Respon
     search: search ? String(search) : undefined,
     status: status ? String(status) : undefined,
     sortBy: sortBy ? String(sortBy) : 'createdAt',
+    sortOrder: typeof sortOrder === 'string' ? sortOrder : undefined,
+    paymentMethod: typeof paymentMethod === 'string' ? paymentMethod : undefined,
+    courseId: typeof courseId === 'string' ? courseId : undefined,
+    createdFrom: typeof createdFrom === 'string' ? createdFrom : undefined,
+    createdTo: typeof createdTo === 'string' ? createdTo : undefined,
+    paidFrom: typeof paidFrom === 'string' ? paidFrom : undefined,
+    paidTo: typeof paidTo === 'string' ? paidTo : undefined,
     userId,
     role
   })
 
-  return res.status(200).json(result)
+  return res.status(result.statusCode || 200).json(result)
 })

@@ -22,7 +22,7 @@ export const getAllUsersController = asyncHandler(async (req: Request, res: Resp
 
 // update user
 
-export const updateUserByAdminController = asyncHandler(async (req: Request, res: Response): Promise<any> => {
+export const updateUserByAdminController = asyncHandler(async (req: Request<{ id: string }>, res: Response): Promise<any> => {
   const { id } = req.params
   const performedBy = (req.user as any)?.userId || (req.user as any)?.id
 
@@ -38,7 +38,7 @@ export const updateUserByAdminController = asyncHandler(async (req: Request, res
 
 // delete user
 
-export const deleteUserByAdminController = asyncHandler(async (req: Request, res: Response): Promise<any> => {
+export const deleteUserByAdminController = asyncHandler(async (req: Request<{ id: string }>, res: Response): Promise<any> => {
   const { id } = req.params
   const performedBy = (req.user as any)?.userId
 
@@ -71,7 +71,7 @@ export const createCourseByAdminController = asyncHandler(async (req: Request, r
 
 // update course by admin
 
-export const updateCourseByAdminController = asyncHandler(async (req: Request, res: Response): Promise<any> => {
+export const updateCourseByAdminController = asyncHandler(async (req: Request<{ id: string }>, res: Response): Promise<any> => {
   const { id } = req.params
   const result = await updateCourseByAdminService({ courseId: id, payload: req.body })
   return res.status(result.success ? 200 : result.statusCode || 400).json(result)
@@ -79,7 +79,7 @@ export const updateCourseByAdminController = asyncHandler(async (req: Request, r
 
 // delete course by admin
 
-export const deleteCourseByAdminController = asyncHandler(async (req: Request, res: Response): Promise<any> => {
+export const deleteCourseByAdminController = asyncHandler(async (req: Request<{ id: string }>, res: Response): Promise<any> => {
   const { id } = req.params
   const result = await deleteCourseByAdminService({ courseId: id })
   return res.status(result.success ? 200 : result.statusCode || 400).json(result)
@@ -93,7 +93,7 @@ export const getCoursesByAdminController = asyncHandler(async (req: Request, res
 
 // update course status for teacher
 export const updateCourseStatusForTeacherController = asyncHandler(
-  async (req: Request, res: Response): Promise<any> => {
+  async (req: Request<{ id: string }>, res: Response): Promise<any> => {
     const { id } = req.params
     const result = await updateCourseStatusForTeacherService({ courseId: id, payload: req.body })
     return res.status(result.success ? 200 : result.statusCode || 400).json(result)

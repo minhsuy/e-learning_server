@@ -7,23 +7,16 @@ import {
   TestCaseExecutionResult,
   TestCaseStatus
 } from '~/models/codeExecution.model'
-import {
-  buildJavaScriptHarness,
-  parseHarnessOutput
-} from '~/integrations/e2b/javascriptHarness'
-import {
-  defaultE2BClient,
-  E2BError,
-  IE2BClient
-} from '~/integrations/e2b/e2b.client'
+import { buildJavaScriptHarness, parseHarnessOutput } from '~/integrations/e2b/javascriptHarness'
+import { defaultE2BClient, E2BError, IE2BClient } from '~/integrations/e2b/e2b.client'
 import { compareOutputs } from '~/integrations/e2b/resultComparator'
 
 /**
  * TMDEMY — CODE EXECUTION SERVICE (E2B SANDBOX EDITION)
- * 
+ *
  * Central business service for executing untrusted JavaScript code inside an E2B cloud microVM sandbox.
  * Reusable by Student Run, Student Submit, Teacher Verification, and AI validation.
- * 
+ *
  * Key Principles:
  * - Isolated: NEVER runs student code on the Express server host.
  * - Secure: Hidden expected outputs and reference solutions are kept strictly on the backend.
@@ -144,22 +137,16 @@ export const executeSingleTestCase = async (
   const limits = normalizeResourceLimits(timeLimit, memoryLimit)
 
   // 3. Build tamper-proof JavaScript harness (hidden expectedOutput is NEVER included)
-  const harness = buildJavaScriptHarness(
-    sourceCode,
-    executionContract,
-    testCase.input
-  )
+  const harness = buildJavaScriptHarness(sourceCode, executionContract, testCase.input)
 
   try {
     // 4. Execute inside E2B Sandbox microVM with bounded concurrency
     await globalE2BSemaphore.acquire()
     let e2bRes: any
     try {
-      e2bRes = await e2bClient.executeJavaScript(
-        harness.harnessSource,
-        harness.nonce,
-        { timeLimitMs: limits.timeLimitMs }
-      )
+      e2bRes = await e2bClient.executeJavaScript(harness.harnessSource, harness.nonce, {
+        timeLimitMs: limits.timeLimitMs
+      })
     } finally {
       globalE2BSemaphore.release()
     }
@@ -231,15 +218,17 @@ export const executeSingleTestCase = async (
       }
     }
 
-    // If harness caught an exception thrown inside the function
+    // If harness caught an exception thrown during compile or execution
     if (payload.error) {
-      const isSyntax = payload.error.name === 'SyntaxError'
+      // MNT-01: Only compile/parse-phase syntax errors classify as COMPILATION_ERROR.
+      // Runtime `new SyntaxError(...)` thrown inside student function MUST classify as RUNTIME_ERROR.
+      const isCompileSyntaxError = payload.error.isCompilePhase === true && payload.error.name === 'SyntaxError'
       return {
         testCaseId: testCase.testCaseId,
         order: testCase.order ?? 0,
         weight: testCase.weight ?? 1,
         isHidden: testCase.isHidden ?? false,
-        status: (isSyntax ? 'COMPILATION_ERROR' : 'RUNTIME_ERROR') as TestCaseStatus,
+        status: (isCompileSyntaxError ? 'COMPILATION_ERROR' : 'RUNTIME_ERROR') as TestCaseStatus,
         executionTimeMs,
         stdout: payload.userStdout,
         errorMessage: `${payload.error.name}: ${payload.error.message}`
@@ -453,13 +442,15 @@ export const executeTestSuite = async (
     }
 
     if (payload.error) {
-      const isSyntax = payload.error.name === 'SyntaxError'
+      // MNT-01: Only compile/parse-phase syntax errors classify as COMPILATION_ERROR.
+      // Runtime `new SyntaxError(...)` thrown inside student function MUST classify as RUNTIME_ERROR.
+      const isCompileSyntaxError = payload.error.isCompilePhase === true && payload.error.name === 'SyntaxError'
       results.push({
         testCaseId: tc.testCaseId,
         order: tc.order ?? i,
         weight: tc.weight ?? 1,
         isHidden: tc.isHidden ?? false,
-        status: (isSyntax ? 'COMPILATION_ERROR' : 'RUNTIME_ERROR') as TestCaseStatus,
+        status: (isCompileSyntaxError ? 'COMPILATION_ERROR' : 'RUNTIME_ERROR') as TestCaseStatus,
         executionTimeMs,
         stdout: payload.userStdout,
         errorMessage: `${payload.error.name}: ${payload.error.message}`
@@ -540,7 +531,14 @@ export const executeTestSuite = async (
     aggregateStatus = 'WRONG_ANSWER'
   }
 
-  const firstCompError = results.find((r) => r.status === 'COMPILATION_ERROR')
+  // MNT-01: NEVER bubble errorMessage from a hidden test case into top-level compilationError
+  const firstPublicCompError = results.find((r) => r.status === 'COMPILATION_ERROR' && !r.isHidden)
+  const hasAnyCompError = results.some((r) => r.status === 'COMPILATION_ERROR')
+  const safeCompilationError = firstPublicCompError?.errorMessage
+    ? firstPublicCompError.errorMessage
+    : hasAnyCompError
+      ? 'SyntaxError: Compilation error detected in submitted code'
+      : undefined
   const firstInfraError = results.find((r) => r.status === 'INTERNAL_ERROR')
 
   return {
@@ -552,7 +550,7 @@ export const executeTestSuite = async (
     totalExecutionTimeMs,
     maxMemoryUsageKb: 0,
     results,
-    compilationError: firstCompError?.errorMessage,
+    compilationError: safeCompilationError,
     infrastructureError: firstInfraError?.errorMessage
   }
 }

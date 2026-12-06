@@ -1,0 +1,2 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 📡 add observability to secrets: https://dotenvx.com/ops
+SEEDED_CLI_ADMIN=ok

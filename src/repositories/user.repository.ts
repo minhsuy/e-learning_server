@@ -63,14 +63,33 @@ export const USER_ADMIN_SELECT: Prisma.UserSelect = {
 }
 
 /**
+ * Strict public profile projection for unauthenticated endpoints (e.g. GET /api/users/profile/:id).
+ * NEVER selects PII (email, phone), account status, or auth/payment fields.
+ */
+export const USER_PUBLIC_PROFILE_SELECT: Prisma.UserSelect = {
+  id: true,
+  username: true,
+  avatar: true,
+  bio: true,
+  role: true,
+  socialFacebook: true,
+  socialInstagram: true,
+  socialGithub: true,
+  xpTotal: true,
+  currentStreak: true,
+  longestStreak: true,
+  createdAt: true
+}
+
+/**
  * Teacher public directory projection.
+ * Strictly excludes PII (email, phone) on unauthenticated directory endpoints.
  */
 export const TEACHER_PUBLIC_SELECT: Prisma.UserSelect = {
   id: true,
   username: true,
   avatar: true,
   bio: true,
-  phone: true,
   socialFacebook: true,
   socialInstagram: true,
   socialGithub: true,
@@ -605,10 +624,7 @@ export const findActiveTeachers = async (
     isVerified: true,
     ...(options.search
       ? {
-          OR: [
-            { username: { contains: options.search, mode: 'insensitive' } },
-            { email: { contains: options.search, mode: 'insensitive' } }
-          ]
+          username: { contains: options.search, mode: 'insensitive' }
         }
       : {})
   }

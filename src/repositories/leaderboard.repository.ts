@@ -47,7 +47,13 @@ export const getLeaderboardUsers = async (
           username,
           avatar,
           xp_total AS "xpTotal",
-          current_streak AS "currentStreak",
+          CASE
+            WHEN last_activity_at IS NOT NULL
+             AND (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+               - (last_activity_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date <= 1
+            THEN current_streak
+            ELSE 0
+          END AS "currentStreak",
           RANK() OVER (ORDER BY xp_total DESC)::int AS rank
         FROM users
       ) ranked
@@ -81,7 +87,13 @@ export const getUserLeaderboardPosition = async (
           username,
           avatar,
           xp_total AS "xpTotal",
-          current_streak AS "currentStreak",
+          CASE
+            WHEN last_activity_at IS NOT NULL
+             AND (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+               - (last_activity_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date <= 1
+            THEN current_streak
+            ELSE 0
+          END AS "currentStreak",
           RANK() OVER (ORDER BY xp_total DESC)::int AS rank
         FROM users
       ) ranked

@@ -1,0 +1,8 @@
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "tmdemy_step072_test_3c3113fd0a24", schema "public" at "localhost:5432"
+
+17 migrations found in prisma/migrations
+
+
+No pending migrations to apply.

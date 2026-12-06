@@ -216,9 +216,7 @@ export const updateCategoryService = async ({
       updateData.description = validatedPayload.description
     }
 
-    if (validatedPayload._destroy !== undefined) {
-      updateData.isDestroyed = Boolean(validatedPayload._destroy)
-    } else if (validatedPayload.isDestroyed !== undefined) {
+    if (validatedPayload.isDestroyed !== undefined) {
       updateData.isDestroyed = Boolean(validatedPayload.isDestroyed)
     }
 

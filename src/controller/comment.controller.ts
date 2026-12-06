@@ -8,7 +8,6 @@ import {
   getCommentsByAdminOrTeacherService,
   getCommentsByLessonService,
   likeCommentService,
-  updateCommentContent,
   updateCommentService,
   updateCommentStatusService
 } from '~/services/comment.service'
